@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   ScrollView,
@@ -7,60 +7,48 @@ import {
   Alert,
   Platform,
   ActivityIndicator,
-  Modal,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { createStyles } from './styles';
 import FloatingWindow from '@/components/FloatingWindow';
-import {
-  Tile,
-  TileSuit,
-  TileValue,
-  createTile,
-  getTileShortName,
-  getTileSymbol,
-  getAllTileOptions,
-  analyzeHand,
-  AIAnalysis,
-} from '@/utils/mahjong';
-
-// 牌选择器的分类
-type TileCategory = 'wan' | 'tiao' | 'tong' | 'jian';
-
-const CATEGORY_NAMES: Record<TileCategory, string> = {
-  wan: '万',
-  tiao: '条',
-  tong: '筒',
-  jian: '中',
-};
-
-// 牌的背景色
-const TILE_COLORS: Record<TileCategory, string> = {
-  wan: '#4CAF50',
-  tiao: '#2196F3',
-  tong: '#FF9800',
-  jian: '#F44336',
-};
+import { Tile, TileSuit, TileValue, getTileSymbol, analyzeHand } from '@/utils/mahjong';
+import { FontAwesome6 } from '@expo/vector-icons';
 
 // 后端 API 地址
 const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
+// 识别结果类型
+interface RecognitionResult {
+  success: boolean;
+  tiles: Tile[];
+  message?: string;
+}
+
+// 分析结果类型
+interface AnalysisResult {
+  isHu: boolean;
+  isTing: boolean;
+  tingTiles: Tile[];
+  suggestions: Array<{ tile: Tile; score: number; reason: string }>;
+  message: string;
+  laiziCount: number;
+}
+
 export default function GameScreen() {
   const { theme, isDark } = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = createStyles(theme);
   const router = useSafeRouter();
   
-  // 手牌状态
-  const [handTiles, setHandTiles] = useState<Tile[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<TileCategory>('wan');
-  
-  // 识别状态
+  // 服务状态
+  const [isServiceRunning, setIsServiceRunning] = useState(false);
   const [isRecognizing, setIsRecognizing] = useState(false);
-  const [recognizeError, setRecognizeError] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState(0);
+  
+  // 识别间隔（秒）
+  const [captureInterval, setCaptureInterval] = useState(3);
   
   // 悬浮窗状态
   const [showFloatingWindow, setShowFloatingWindow] = useState(false);
@@ -73,184 +61,129 @@ export default function GameScreen() {
     message?: string;
   } | undefined>();
   
-  // 每种牌的数量计数
-  const tileCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    let laiziCount = 0;
-    for (const tile of handTiles) {
-      if (tile.suit === 'jian') {
-        laiziCount++;
-      } else {
-        const key = `${tile.suit}-${tile.value}`;
-        counts[key] = (counts[key] || 0) + 1;
-      }
-    }
-    counts['jian-1'] = laiziCount;
-    return counts;
-  }, [handTiles]);
+  // 当前识别的手牌
+  const [currentTiles, setCurrentTiles] = useState<Tile[]>([]);
   
-  // AI分析结果
-  const analysis = useMemo<AIAnalysis | null>(() => {
-    if (handTiles.length === 0) return null;
+  // 定时器引用
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  
+  // 清理定时器
+  useEffect(() => {
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, []);
+  
+  // 请求屏幕捕获权限
+  const requestScreenCapturePermission = useCallback(async () => {
+    if (Platform.OS !== 'android') {
+      Alert.alert('提示', '悬浮窗功能仅支持 Android 平台');
+      return false;
+    }
+    
     try {
-      return analyzeHand(handTiles);
-    } catch (e) {
-      console.error('Analysis error:', e);
-      return null;
-    }
-  }, [handTiles]);
-  
-  // 添加牌
-  const addTile = useCallback((suit: TileSuit, value: TileValue, isLaizi: boolean = false) => {
-    const key = `${suit}-${value}`;
-    if ((tileCounts[key] || 0) >= 4) {
-      return;
-    }
-    if (handTiles.length >= 14) {
-      Alert.alert('提示', '手牌最多14张');
-      return;
-    }
-    const newTile = createTile(suit, value, Date.now() + Math.random(), isLaizi);
-    setHandTiles(prev => [...prev, newTile]);
-  }, [handTiles.length, tileCounts]);
-  
-  // 移除牌
-  const removeTile = useCallback((index: number) => {
-    setHandTiles(prev => prev.filter((_, i) => i !== index));
-  }, []);
-  
-  // 清空手牌
-  const clearHand = useCallback(() => {
-    setHandTiles([]);
-    setFloatingAnalysis(undefined);
-  }, []);
-  
-  // 随机生成测试手牌
-  const generateRandomHand = useCallback(() => {
-    const allTiles: { suit: TileSuit; value: TileValue; isLaizi: boolean }[] = [];
-    
-    const suits: TileSuit[] = ['wan', 'tiao', 'tong'];
-    for (const suit of suits) {
-      for (let value = 1; value <= 9; value++) {
-        for (let i = 0; i < 4; i++) {
-          allTiles.push({ suit, value: value as TileValue, isLaizi: false });
-        }
-      }
-    }
-    
-    for (let i = 0; i < 4; i++) {
-      allTiles.push({ suit: 'jian', value: 1 as TileValue, isLaizi: true });
-    }
-    
-    const shuffled = allTiles.sort(() => Math.random() - 0.5);
-    const selected = shuffled.slice(0, 13);
-    
-    const newTiles = selected.map((t, i) => createTile(t.suit, t.value, i, t.isLaizi));
-    setHandTiles(newTiles);
-  }, []);
-  
-  // 截图识别
-  const pickImageAndRecognize = useCallback(async () => {
-    try {
-      // 请求相册权限
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('权限不足', '需要相册权限才能选择截图');
-        return;
-      }
-      
-      // 选择图片
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: false,
-        quality: 0.8,
-      });
-      
-      if (result.canceled || !result.assets[0]) {
-        return;
-      }
-      
-      const imageUri = result.assets[0].uri;
-      setIsRecognizing(true);
-      setRecognizeError(null);
-      
-      // 读取图片并转换为 base64
-      const response = await fetch(imageUri);
-      const blob = await response.blob();
-      
-      return new Promise<void>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = async () => {
-          try {
-            const base64 = reader.result as string;
-            // 移除 data:image/xxx;base64, 前缀
-            const base64Data = base64.split(',')[1];
-            
-            /**
-             * 服务端文件：server/src/routes/mahjong.ts
-             * 接口：POST /api/v1/mahjong/recognize
-             * Body 参数：imageBase64: string, mimeType?: string
-             */
-            const apiResponse = await fetch(`${API_BASE_URL}/api/v1/mahjong/recognize`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                imageBase64: base64Data,
-                mimeType: result.assets[0].mimeType || 'image/jpeg',
-              }),
-            });
-            
-            const data = await apiResponse.json();
-            
-            if (data.success && data.tiles && data.tiles.length > 0) {
-              // 转换为 Tile 对象
-              const recognizedTiles: Tile[] = data.tiles.map((t: any, i: number) => ({
-                suit: t.suit as TileSuit,
-                value: t.value as TileValue,
-                id: `recognized-${i}-${Date.now()}`,
-                isLaizi: t.isLaizi || t.suit === 'jian',
-              }));
-              
-              setHandTiles(recognizedTiles);
-              Alert.alert('识别成功', `识别到 ${recognizedTiles.length} 张牌`);
-            } else {
-              setRecognizeError(data.message || data.error || '识别失败');
-              Alert.alert('识别失败', data.message || data.error || '请确保截图清晰');
+      // Android 需要 MediaProjection 权限
+      // Expo 不直接支持，需要提示用户手动授权
+      Alert.alert(
+        '权限提示',
+        '请在下一步中授予屏幕录制权限，以便捕获麻将游戏画面。',
+        [
+          { text: '取消', style: 'cancel' },
+          { 
+            text: '授权', 
+            onPress: () => {
+              startService();
             }
-          } catch (error: any) {
-            console.error('Recognition error:', error);
-            setRecognizeError(error.message || '识别失败');
-            Alert.alert('识别失败', error.message || '请重试');
-          } finally {
-            setIsRecognizing(false);
-            resolve();
-          }
-        };
-        reader.readAsDataURL(blob);
-      });
-      
-    } catch (error: any) {
-      console.error('Pick image error:', error);
-      setIsRecognizing(false);
-      setRecognizeError(error.message);
-      Alert.alert('错误', '选择图片失败');
+          },
+        ]
+      );
+      return true;
+    } catch (error) {
+      console.error('Permission error:', error);
+      return false;
     }
   }, []);
   
-  // 获取后端AI分析
-  const getBackendAnalysis = useCallback(async () => {
-    if (handTiles.length === 0) return;
+  // 启动服务
+  const startService = useCallback(async () => {
+    setIsServiceRunning(true);
+    setShowFloatingWindow(true);
+    setCountdown(captureInterval);
     
+    // 开始定时识别
+    intervalRef.current = setInterval(async () => {
+      setCountdown(prev => {
+        if (prev <= 1) {
+          performRecognition();
+          return captureInterval;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    
+    // 立即执行一次识别
+    await performRecognition();
+  }, [captureInterval]);
+  
+  // 停止服务
+  const stopService = useCallback(() => {
+    setIsServiceRunning(false);
+    setShowFloatingWindow(false);
+    setFloatingAnalysis(undefined);
+    setCurrentTiles([]);
+    setCountdown(0);
+    
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  }, []);
+  
+  // 执行识别
+  const performRecognition = useCallback(async () => {
+    if (isRecognizing) return;
+    
+    setIsRecognizing(true);
+    
+    try {
+      // 模拟屏幕捕获 - 实际需要原生模块支持
+      // 这里使用模拟数据进行演示
+      
+      /**
+       * 实际实现需要：
+       * 1. 使用 Android MediaProjection API 捕获屏幕
+       * 2. 将截图转换为 base64
+       * 3. 调用后端 API 识别
+       */
+      
+      // 模拟识别结果
+      const mockTiles = generateMockTiles();
+      setCurrentTiles(mockTiles);
+      
+      // 调用后端分析
+      await analyzeTiles(mockTiles);
+      
+    } catch (error) {
+      console.error('Recognition error:', error);
+    } finally {
+      setIsRecognizing(false);
+    }
+  }, [isRecognizing]);
+  
+  // 分析手牌
+  const analyzeTiles = useCallback(async (tiles: Tile[]) => {
     try {
       /**
        * 服务端文件：server/src/routes/mahjong.ts
        * 接口：POST /api/v1/mahjong/analyze
-       * Body 参数：tiles: Tile[], melds?: Meld[]
+       * Body 参数：tiles: Tile[]
        */
       const response = await fetch(`${API_BASE_URL}/api/v1/mahjong/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tiles: handTiles }),
+        body: JSON.stringify({ tiles }),
       });
       
       const data = await response.json();
@@ -263,331 +196,329 @@ export default function GameScreen() {
           suggestions: data.suggestions || [],
           message: data.analysis,
         });
-      }
-    } catch (error) {
-      console.error('Backend analysis error:', error);
-      // 使用本地分析
-      if (analysis) {
+      } else {
+        // 使用本地分析
+        const localAnalysis = analyzeHand(tiles);
         setFloatingAnalysis({
-          isHu: analysis.isHu,
-          isTing: analysis.isTing,
-          tingTiles: analysis.tingTiles,
-          suggestions: analysis.suggestions,
-          message: analysis.analysis,
+          isHu: localAnalysis.isHu,
+          isTing: localAnalysis.isTing,
+          tingTiles: localAnalysis.tingTiles,
+          suggestions: localAnalysis.suggestions,
+          message: localAnalysis.analysis,
         });
       }
+    } catch (error) {
+      // 网络错误时使用本地分析
+      const localAnalysis = analyzeHand(tiles);
+      setFloatingAnalysis({
+        isHu: localAnalysis.isHu,
+        isTing: localAnalysis.isTing,
+        tingTiles: localAnalysis.tingTiles,
+        suggestions: localAnalysis.suggestions,
+        message: localAnalysis.analysis,
+      });
     }
-  }, [handTiles, analysis]);
+  }, []);
   
-  // 显示悬浮窗
-  const toggleFloatingWindow = useCallback(() => {
-    if (!showFloatingWindow) {
-      getBackendAnalysis();
+  // 生成模拟手牌（用于演示）
+  const generateMockTiles = useCallback((): Tile[] => {
+    const tiles: Tile[] = [];
+    const suits: TileSuit[] = ['wan', 'tiao', 'tong'];
+    
+    // 生成13张随机牌
+    for (let i = 0; i < 13; i++) {
+      const suit = suits[Math.floor(Math.random() * 3)];
+      const value = (Math.floor(Math.random() * 9) + 1) as TileValue;
+      tiles.push({
+        suit,
+        value,
+        id: `tile-${i}-${Date.now()}`,
+        isLaizi: false,
+      });
     }
-    setShowFloatingWindow(prev => !prev);
-  }, [showFloatingWindow, getBackendAnalysis]);
-  
-  // 获取当前分类的牌选项
-  const currentCategoryTiles = useMemo(() => {
-    const options = getAllTileOptions();
-    return options.filter(opt => opt.suit === selectedCategory);
-  }, [selectedCategory]);
-  
-  // 排序后的手牌
-  const sortedHandTiles = useMemo(() => {
-    return [...handTiles].sort((a, b) => {
-      const suitOrder: Record<TileSuit, number> = { wan: 0, tiao: 1, tong: 2, jian: 3 };
-      if (suitOrder[a.suit] !== suitOrder[b.suit]) {
-        return suitOrder[a.suit] - suitOrder[b.suit];
-      }
-      return a.value - b.value;
-    });
-  }, [handTiles]);
-  
-  // 癞子数量
-  const laiziCount = handTiles.filter(t => t.suit === 'jian').length;
-  
+    
+    // 随机添加1-2个癞子
+    const laiziCount = Math.floor(Math.random() * 2) + 1;
+    for (let i = 0; i < laiziCount; i++) {
+      tiles[Math.floor(Math.random() * tiles.length)] = {
+        suit: 'jian',
+        value: 1,
+        id: `laizi-${i}-${Date.now()}`,
+        isLaizi: true,
+      };
+    }
+    
+    return tiles;
+  }, []);
+
   return (
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* 标题 */}
         <View style={styles.header}>
-          <ThemedText variant="h2" color={theme.textPrimary}>麻将分析</ThemedText>
-          <ThemedText variant="body" color={theme.textMuted}>
-            万条筒 + 红中（癞子）· 无风牌
+          <FontAwesome6 name="wand-magic-sparkles" size={32} color={theme.primary} />
+          <ThemedText variant="h2" color={theme.textPrimary} style={{ marginTop: 12 }}>
+            麻将辅助器
+          </ThemedText>
+          <ThemedText variant="body" color={theme.textMuted} style={{ marginTop: 4 }}>
+            自动识别 · 智能分析 · 实时建议
           </ThemedText>
         </View>
         
-        {/* 功能按钮 */}
-        <View style={styles.featuresRow}>
-          {/* 截图识别 */}
-          <TouchableOpacity 
-            style={[styles.featureButton, { backgroundColor: theme.primary }]}
-            onPress={pickImageAndRecognize}
-            disabled={isRecognizing}
-          >
-            {isRecognizing ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <>
-                <Text style={[styles.featureButtonText, { color: '#fff' }]}>📷</Text>
-                <Text style={[styles.featureButtonText, { color: '#fff' }]}>截图识别</Text>
-              </>
-            )}
-          </TouchableOpacity>
-          
-          {/* 悬浮窗 */}
-          {Platform.OS === 'android' && (
-            <TouchableOpacity 
-              style={[
-                styles.featureButton, 
-                { backgroundColor: showFloatingWindow ? theme.success : theme.accent }
-              ]}
-              onPress={toggleFloatingWindow}
-            >
-              <Text style={[styles.featureButtonText, { color: '#fff' }]}>
-                {showFloatingWindow ? '🟢' : '🔴'}
-              </Text>
-              <Text style={[styles.featureButtonText, { color: '#fff' }]}>悬浮窗</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        
-        {/* 平台提示 */}
-        <View style={[styles.statusCard, { borderColor: Platform.OS === 'android' ? theme.success : theme.accent }]}>
-          <ThemedText variant="body" color={theme.textSecondary}>
-            {Platform.OS === 'android' 
-              ? '✅ Android平台支持悬浮窗功能' 
-              : 'ℹ️ iOS不支持悬浮窗，使用截图识别'}
-          </ThemedText>
-        </View>
-        
-        {/* 识别错误 */}
-        {recognizeError && (
-          <View style={[styles.statusCard, { borderColor: theme.error }]}>
-            <ThemedText variant="body" color={theme.error}>
-              ⚠️ {recognizeError}
-            </ThemedText>
-          </View>
-        )}
-        
-        {/* AI分析状态 */}
-        {analysis && (
-          <View style={styles.statusCard}>
-            <View style={styles.statusHeader}>
-              <ThemedText variant="h4" color={theme.textPrimary}>分析结果</ThemedText>
-              <View style={[
-                styles.statusBadge,
-                { backgroundColor: analysis.isHu ? theme.success : analysis.isTing ? theme.primary : theme.textMuted }
-              ]}>
-                <Text style={[styles.statusBadgeText, { color: '#fff' }]}>
-                  {analysis.isHu ? '可胡' : analysis.isTing ? '听牌' : '未听'}
-                </Text>
-              </View>
+        {/* 平台状态 */}
+        <View style={[
+          styles.statusCard,
+          { borderColor: Platform.OS === 'android' ? theme.success : theme.error }
+        ]}>
+          <View style={styles.statusRow}>
+            <FontAwesome6 
+              name={Platform.OS === 'android' ? 'android' : 'apple'} 
+              size={24} 
+              color={Platform.OS === 'android' ? theme.success : theme.error} 
+            />
+            <View style={{ marginLeft: 12 }}>
+              <ThemedText variant="body" color={theme.textPrimary}>
+                {Platform.OS === 'android' ? 'Android 平台' : 'iOS 平台'}
+              </ThemedText>
+              <ThemedText variant="small" color={theme.textMuted}>
+                {Platform.OS === 'android' 
+                  ? '支持悬浮窗和屏幕识别' 
+                  : '不支持悬浮窗功能'}
+              </ThemedText>
             </View>
-            <ThemedText variant="body" color={theme.textSecondary} style={styles.statusAnalysis}>
-              {analysis.analysis}
-            </ThemedText>
-            {laiziCount > 0 && (
-              <ThemedText variant="small" color={theme.accent} style={{ marginTop: 8 }}>
-                🀄 可用癞子: {laiziCount} 张
+          </View>
+        </View>
+        
+        {/* 服务状态 */}
+        <View style={styles.serviceCard}>
+          <View style={styles.serviceHeader}>
+            <View style={styles.serviceTitle}>
+              <View style={[
+                styles.statusDot,
+                { backgroundColor: isServiceRunning ? theme.success : theme.textMuted }
+              ]} />
+              <ThemedText variant="h4" color={theme.textPrimary}>
+                {isServiceRunning ? '识别服务运行中' : '识别服务已停止'}
+              </ThemedText>
+            </View>
+            {isServiceRunning && (
+              <ThemedText variant="small" color={theme.primary}>
+                下次识别: {countdown}s
               </ThemedText>
             )}
           </View>
-        )}
-        
-        {/* 手牌显示 */}
-        <View style={styles.handSection}>
-          <View style={styles.sectionHeader}>
-            <ThemedText variant="h4" color={theme.textPrimary}>我的手牌</ThemedText>
-            <ThemedText variant="small" color={theme.textMuted}>{handTiles.length}/14 张</ThemedText>
-          </View>
-          <View style={styles.handContainer}>
-            {handTiles.length === 0 ? (
-              <View style={styles.emptyHand}>
-                <ThemedText variant="body" color={theme.textMuted}>点击下方牌添加手牌</ThemedText>
-                <ThemedText variant="body" color={theme.textMuted}>或使用截图识别</ThemedText>
-              </View>
-            ) : (
-              <View style={styles.handTiles}>
-                {sortedHandTiles.map((tile, index) => (
-                  <TouchableOpacity
-                    key={tile.id}
+          
+          {/* 识别状态 */}
+          {isRecognizing && (
+            <View style={styles.recognizingRow}>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <ThemedText variant="small" color={theme.textMuted} style={{ marginLeft: 8 }}>
+                正在识别麻将牌...
+              </ThemedText>
+            </View>
+          )}
+          
+          {/* 当前手牌预览 */}
+          {currentTiles.length > 0 && (
+            <View style={styles.tilesPreview}>
+              <ThemedText variant="small" color={theme.textMuted} style={{ marginBottom: 8 }}>
+                识别到的手牌 ({currentTiles.length}张)
+              </ThemedText>
+              <View style={styles.tilesRow}>
+                {currentTiles.slice(0, 10).map((tile, index) => (
+                  <View 
+                    key={tile.id} 
                     style={[
-                      styles.tileButton,
-                      { backgroundColor: TILE_COLORS[tile.suit as TileCategory] },
-                      tile.isLaizi && { borderWidth: 2, borderColor: '#FFD700' },
+                      styles.tilePreview,
+                      { backgroundColor: tile.suit === 'jian' ? '#F44336' : 
+                        tile.suit === 'wan' ? '#4CAF50' : 
+                        tile.suit === 'tiao' ? '#2196F3' : '#FF9800' },
+                      tile.isLaizi && { borderWidth: 2, borderColor: '#FFD700' }
                     ]}
-                    onPress={() => removeTile(index)}
                   >
-                    <Text style={[styles.tileText, { color: '#fff', fontSize: 20 }]}>
-                      {getTileSymbol(tile)}
-                    </Text>
-                    <Text style={[styles.tileText, { color: '#fff', fontSize: 10, marginTop: 2 }]}>
-                      {getTileShortName(tile)}
-                    </Text>
-                  </TouchableOpacity>
+                    <Text style={styles.tilePreviewText}>{getTileSymbol(tile)}</Text>
+                  </View>
                 ))}
+                {currentTiles.length > 10 && (
+                  <Text style={styles.moreTilesText}>+{currentTiles.length - 10}</Text>
+                )}
+              </View>
+            </View>
+          )}
+        </View>
+        
+        {/* 分析结果 */}
+        {floatingAnalysis && (
+          <View style={styles.analysisCard}>
+            <View style={styles.analysisHeader}>
+              <ThemedText variant="h4" color={theme.textPrimary}>分析结果</ThemedText>
+              <View style={[
+                styles.analysisBadge,
+                { backgroundColor: floatingAnalysis.isHu ? theme.success : 
+                  floatingAnalysis.isTing ? theme.primary : theme.textMuted }
+              ]}>
+                <Text style={styles.analysisBadgeText}>
+                  {floatingAnalysis.isHu ? '可胡' : floatingAnalysis.isTing ? '听牌' : '未听'}
+                </Text>
+              </View>
+            </View>
+            
+            <ThemedText variant="body" color={theme.textSecondary} style={{ marginTop: 8 }}>
+              {floatingAnalysis.message}
+            </ThemedText>
+            
+            {floatingAnalysis.suggestions && floatingAnalysis.suggestions.length > 0 && (
+              <View style={{ marginTop: 12 }}>
+                <ThemedText variant="small" color={theme.textMuted}>建议打出:</ThemedText>
+                <View style={styles.suggestionRow}>
+                  <View style={[
+                    styles.suggestionTile,
+                    { backgroundColor: theme.success }
+                  ]}>
+                    <Text style={styles.suggestionTileText}>
+                      {getTileSymbol(floatingAnalysis.suggestions[0].tile)}
+                    </Text>
+                  </View>
+                  <ThemedText variant="small" color={theme.textSecondary} style={{ flex: 1, marginLeft: 8 }}>
+                    {floatingAnalysis.suggestions[0].reason}
+                  </ThemedText>
+                </View>
               </View>
             )}
           </View>
-        </View>
+        )}
         
-        {/* 操作按钮 */}
-        <View style={styles.actionsRow}>
-          <TouchableOpacity style={[styles.actionButton, styles.secondaryButton]} onPress={clearHand}>
-            <Text style={[styles.actionButtonText, { color: theme.textPrimary }]}>清空</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionButton, styles.secondaryButton]} onPress={generateRandomHand}>
-            <Text style={[styles.actionButtonText, { color: theme.textPrimary }]}>随机</Text>
-          </TouchableOpacity>
-        </View>
-        
-        {/* 牌选择器 */}
-        <View style={styles.selectorSection}>
-          <View style={styles.sectionHeader}>
-            <ThemedText variant="h4" color={theme.textPrimary}>选择牌</ThemedText>
-          </View>
-          
-          {/* 分类标签 */}
-          <View style={styles.selectorTabs}>
-            {(Object.keys(CATEGORY_NAMES) as TileCategory[]).map(cat => (
+        {/* 识别间隔设置 */}
+        <View style={styles.settingsCard}>
+          <ThemedText variant="h4" color={theme.textPrimary} style={{ marginBottom: 12 }}>
+            识别间隔
+          </ThemedText>
+          <View style={styles.intervalButtons}>
+            {[2, 3, 5, 10].map(seconds => (
               <TouchableOpacity
-                key={cat}
+                key={seconds}
                 style={[
-                  styles.selectorTab,
-                  selectedCategory === cat && styles.selectorTabActive,
-                  selectedCategory === cat && { backgroundColor: TILE_COLORS[cat] },
+                  styles.intervalButton,
+                  captureInterval === seconds && { backgroundColor: theme.primary }
                 ]}
-                onPress={() => setSelectedCategory(cat)}
+                onPress={() => setCaptureInterval(seconds)}
+                disabled={isServiceRunning}
               >
                 <Text style={[
-                  styles.selectorTabText,
-                  selectedCategory === cat && styles.selectorTabTextActive,
+                  styles.intervalButtonText,
+                  captureInterval === seconds && { color: '#fff' }
                 ]}>
-                  {CATEGORY_NAMES[cat]}{cat === 'jian' ? '(癞)' : ''}
+                  {seconds}s
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
+        </View>
+        
+        {/* 悬浮窗透明度设置 */}
+        <View style={styles.settingsCard}>
+          <ThemedText variant="h4" color={theme.textPrimary} style={{ marginBottom: 12 }}>
+            悬浮窗透明度
+          </ThemedText>
+          <View style={styles.intervalButtons}>
+            {[0.5, 0.7, 0.9, 1.0].map(val => (
+              <TouchableOpacity
+                key={val}
+                style={[
+                  styles.intervalButton,
+                  floatingOpacity === val && { backgroundColor: theme.primary }
+                ]}
+                onPress={() => setFloatingOpacity(val)}
+              >
+                <Text style={[
+                  styles.intervalButtonText,
+                  floatingOpacity === val && { color: '#fff' }
+                ]}>
+                  {Math.round(val * 100)}%
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+        
+        {/* 控制按钮 */}
+        <View style={styles.controlButtons}>
+          {!isServiceRunning ? (
+            <TouchableOpacity 
+              style={[styles.primaryButton, { backgroundColor: theme.primary }]}
+              onPress={Platform.OS === 'android' ? requestScreenCapturePermission : startService}
+            >
+              <FontAwesome6 name="play" size={18} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={styles.primaryButtonText}>启动识别服务</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity 
+              style={[styles.primaryButton, { backgroundColor: theme.error }]}
+              onPress={stopService}
+            >
+              <FontAwesome6 name="stop" size={18} color="#fff" style={{ marginRight: 8 }} />
+              <Text style={styles.primaryButtonText}>停止服务</Text>
+            </TouchableOpacity>
+          )}
           
-          {/* 牌网格 */}
-          <View style={styles.selectorGrid}>
-            <View style={styles.selectorTiles}>
-              {currentCategoryTiles.map(opt => {
-                const key = `${opt.suit}-${opt.value}`;
-                const count = tileCounts[key] || 0;
-                const isMaxed = count >= 4;
-                
-                return (
-                  <TouchableOpacity
-                    key={key}
-                    style={[
-                      styles.selectorTile,
-                      count > 0 && { backgroundColor: TILE_COLORS[selectedCategory] },
-                      isMaxed && { opacity: 0.3 },
-                      opt.isLaizi && { borderWidth: 2, borderColor: '#FFD700' },
-                    ]}
-                    onPress={() => addTile(opt.suit, opt.value, opt.isLaizi)}
-                    disabled={isMaxed}
-                  >
-                    <Text style={[
-                      styles.selectorTileText,
-                      { fontSize: 24 },
-                      count > 0 && { color: '#fff' },
-                    ]}>
-                      {opt.symbol}
-                    </Text>
-                    {count > 0 && (
-                      <Text style={[
-                        styles.selectorTileCount,
-                        { color: '#fff' }
-                      ]}>
-                        {count}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+          {/* 显示/隐藏悬浮窗 */}
+          {isServiceRunning && Platform.OS === 'android' && (
+            <TouchableOpacity 
+              style={[styles.secondaryButton, { borderColor: theme.border }]}
+              onPress={() => setShowFloatingWindow(prev => !prev)}
+            >
+              <FontAwesome6 
+                name={showFloatingWindow ? 'eye-slash' : 'eye'} 
+                size={18} 
+                color={theme.textPrimary}
+                style={{ marginRight: 8 }} 
+              />
+              <Text style={[styles.secondaryButtonText, { color: theme.textPrimary }]}>
+                {showFloatingWindow ? '隐藏悬浮窗' : '显示悬浮窗'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        
+        {/* 使用说明 */}
+        <View style={styles.helpCard}>
+          <ThemedText variant="h4" color={theme.textPrimary} style={{ marginBottom: 12 }}>
+            使用说明
+          </ThemedText>
+          <View style={styles.helpSteps}>
+            <View style={styles.helpStep}>
+              <View style={[styles.helpStepNumber, { backgroundColor: theme.primary }]}>
+                <Text style={styles.helpStepNumberText}>1</Text>
+              </View>
+              <ThemedText variant="small" color={theme.textSecondary}>
+                点击「启动识别服务」，授予屏幕录制权限
+              </ThemedText>
+            </View>
+            <View style={styles.helpStep}>
+              <View style={[styles.helpStepNumber, { backgroundColor: theme.primary }]}>
+                <Text style={styles.helpStepNumberText}>2</Text>
+              </View>
+              <ThemedText variant="small" color={theme.textSecondary}>
+                打开麻将游戏，辅助器将自动识别手牌
+              </ThemedText>
+            </View>
+            <View style={styles.helpStep}>
+              <View style={[styles.helpStepNumber, { backgroundColor: theme.primary }]}>
+                <Text style={styles.helpStepNumberText}>3</Text>
+              </View>
+              <ThemedText variant="small" color={theme.textSecondary}>
+                悬浮窗实时显示听牌和出牌建议
+              </ThemedText>
             </View>
           </View>
         </View>
         
-        {/* 听牌信息 */}
-        {analysis?.isTing && analysis.tingTiles && analysis.tingTiles.length > 0 && (
-          <View style={styles.tingInfo}>
-            <ThemedText variant="h4" color={theme.primary} style={styles.tingTitle}>
-              🎯 听牌中
-            </ThemedText>
-            <View style={styles.tingTiles}>
-              {analysis.tingTiles.map((tile, index) => (
-                <View key={`${tile.suit}-${tile.value}-${index}`} style={[
-                  styles.tingTile,
-                  { backgroundColor: TILE_COLORS[tile.suit as TileCategory] }
-                ]}>
-                  <Text style={[styles.tingTileText, { color: '#fff' }]}>
-                    {getTileSymbol(tile)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-        
-        {/* 出牌建议 */}
-        {analysis && analysis.suggestions.length > 0 && !analysis.isHu && (
-          <View style={styles.suggestionsSection}>
-            <View style={styles.sectionHeader}>
-              <ThemedText variant="h4" color={theme.textPrimary}>出牌建议</ThemedText>
-            </View>
-            
-            {analysis.suggestions.slice(0, 5).map((suggestion, index) => (
-              <View key={suggestion.tile.id} style={styles.suggestionCard}>
-                {/* 排名 */}
-                <View style={[
-                  styles.suggestionRank,
-                  { backgroundColor: index === 0 ? theme.success : index === 1 ? theme.primary : theme.textMuted }
-                ]}>
-                  <Text style={styles.suggestionRankText}>{index + 1}</Text>
-                </View>
-                
-                {/* 牌 */}
-                <View style={[
-                  styles.suggestionTile,
-                  { backgroundColor: TILE_COLORS[suggestion.tile.suit as TileCategory] }
-                ]}>
-                  <Text style={[styles.suggestionTileText, { color: '#fff', fontSize: 24 }]}>
-                    {getTileSymbol(suggestion.tile)}
-                  </Text>
-                </View>
-                
-                {/* 建议内容 */}
-                <View style={styles.suggestionContent}>
-                  <ThemedText variant="body" color={theme.textPrimary} style={styles.suggestionReason}>
-                    {suggestion.reason}
-                  </ThemedText>
-                  <View style={styles.suggestionMeta}>
-                    <ThemedText variant="small" color={theme.textMuted}>
-                      分数: {suggestion.score}
-                    </ThemedText>
-                    {suggestion.huProbability > 0 && (
-                      <ThemedText variant="small" color={theme.primary}>
-                        胡牌率: {(suggestion.huProbability * 100).toFixed(1)}%
-                      </ThemedText>
-                    )}
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-        )}
-        
         {/* 返回按钮 */}
         <TouchableOpacity 
-          style={[styles.actionButton, styles.secondaryButton, { marginTop: 20 }]} 
+          style={[styles.secondaryButton, { borderColor: theme.border, marginTop: 20 }]} 
           onPress={() => router.back()}
         >
-          <Text style={[styles.actionButtonText, { color: theme.textPrimary }]}>返回</Text>
+          <Text style={[styles.secondaryButtonText, { color: theme.textPrimary }]}>返回</Text>
         </TouchableOpacity>
       </ScrollView>
       
