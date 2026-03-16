@@ -24,6 +24,7 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: '#0A0A0F' },
           }}>
             <Stack.Screen name="index" options={{ title: "" }} />
+            <Stack.Screen name="game" options={{ title: "麻将分析" }} />
           </Stack>
           <Toast />
         </GestureHandlerRootView>

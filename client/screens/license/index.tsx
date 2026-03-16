@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { FontAwesome6 } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { useTheme } from '@/hooks/useTheme';
 import { useLicense, LicenseStatus } from '@/contexts/LicenseContext';
 import { Screen } from '@/components/Screen';
@@ -29,6 +30,7 @@ const LICENSE_TYPES = [
 export default function LicenseScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useSafeRouter();
   
   const {
     licenseStatus,
@@ -164,6 +166,15 @@ export default function LicenseScreen() {
             <Text style={styles.statusSubtext}>
               总剩余 {licenseStatus.totalRemainingDays} 天
             </Text>
+            
+            {/* 进入游戏按钮 */}
+            <TouchableOpacity
+              style={[styles.button, styles.buttonPrimary, { marginTop: 16 }]}
+              onPress={() => router.navigate('/game')}
+            >
+              <FontAwesome6 name="gamepad" size={18} color={theme.buttonPrimaryText} style={{ marginRight: 8 }} />
+              <Text style={[styles.buttonText, styles.buttonPrimaryText]}>进入麻将分析</Text>
+            </TouchableOpacity>
             
             {/* 显示所有授权 */}
             {licenseStatus.licenses && licenseStatus.licenses.length > 0 && (
