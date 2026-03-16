@@ -15,6 +15,28 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'center',
     },
     
+    featuresRow: {
+      flexDirection: 'row',
+      gap: Spacing.md,
+      marginBottom: Spacing.lg,
+    },
+    
+    featureButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.lg,
+      borderRadius: BorderRadius.lg,
+    },
+    
+    featureButtonText: {
+      fontSize: 14,
+      fontWeight: '600',
+    },
+    
     statusCard: {
       backgroundColor: theme.backgroundDefault,
       borderRadius: BorderRadius.lg,

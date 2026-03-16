@@ -4,6 +4,7 @@ import cors from "cors";
 // 路由导入
 import authRoutes from "./routes/auth.js";
 import licenseRoutes from "./routes/licenses.js";
+import mahjongRoutes from "./routes/mahjong.js";
 
 const app = express();
 const port = process.env.PORT || 9091;
@@ -22,6 +23,7 @@ app.get('/api/v1/health', (req, res) => {
 // 注册路由
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/licenses', licenseRoutes);
+app.use('/api/v1/mahjong', mahjongRoutes);
 
 // 404 处理
 app.use((req, res) => {

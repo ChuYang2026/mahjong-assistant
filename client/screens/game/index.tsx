@@ -6,12 +6,16 @@ import {
   Text,
   Alert,
   Platform,
+  ActivityIndicator,
+  Modal,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '@/hooks/useTheme';
 import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { createStyles } from './styles';
+import FloatingWindow from '@/components/FloatingWindow';
 import {
   Tile,
   TileSuit,
@@ -39,8 +43,11 @@ const TILE_COLORS: Record<TileCategory, string> = {
   wan: '#4CAF50',
   tiao: '#2196F3',
   tong: '#FF9800',
-  jian: '#F44336', // 红中用红色
+  jian: '#F44336',
 };
+
+// 后端 API 地址
+const API_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL || 'http://localhost:9091';
 
 export default function GameScreen() {
   const { theme, isDark } = useTheme();
@@ -50,6 +57,21 @@ export default function GameScreen() {
   // 手牌状态
   const [handTiles, setHandTiles] = useState<Tile[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<TileCategory>('wan');
+  
+  // 识别状态
+  const [isRecognizing, setIsRecognizing] = useState(false);
+  const [recognizeError, setRecognizeError] = useState<string | null>(null);
+  
+  // 悬浮窗状态
+  const [showFloatingWindow, setShowFloatingWindow] = useState(false);
+  const [floatingOpacity, setFloatingOpacity] = useState(0.9);
+  const [floatingAnalysis, setFloatingAnalysis] = useState<{
+    isHu: boolean;
+    isTing: boolean;
+    tingTiles?: Tile[];
+    suggestions?: Array<{ tile: Tile; score: number; reason: string }>;
+    message?: string;
+  } | undefined>();
   
   // 每种牌的数量计数
   const tileCounts = useMemo(() => {
@@ -81,11 +103,9 @@ export default function GameScreen() {
   // 添加牌
   const addTile = useCallback((suit: TileSuit, value: TileValue, isLaizi: boolean = false) => {
     const key = `${suit}-${value}`;
-    // 最多4张相同的牌
     if ((tileCounts[key] || 0) >= 4) {
       return;
     }
-    // 最多14张手牌
     if (handTiles.length >= 14) {
       Alert.alert('提示', '手牌最多14张');
       return;
@@ -102,13 +122,13 @@ export default function GameScreen() {
   // 清空手牌
   const clearHand = useCallback(() => {
     setHandTiles([]);
+    setFloatingAnalysis(undefined);
   }, []);
   
   // 随机生成测试手牌
   const generateRandomHand = useCallback(() => {
     const allTiles: { suit: TileSuit; value: TileValue; isLaizi: boolean }[] = [];
     
-    // 万条筒各4张
     const suits: TileSuit[] = ['wan', 'tiao', 'tong'];
     for (const suit of suits) {
       for (let value = 1; value <= 9; value++) {
@@ -118,18 +138,154 @@ export default function GameScreen() {
       }
     }
     
-    // 红中4张（癞子）
     for (let i = 0; i < 4; i++) {
       allTiles.push({ suit: 'jian', value: 1 as TileValue, isLaizi: true });
     }
     
-    // 随机抽取13张
     const shuffled = allTiles.sort(() => Math.random() - 0.5);
     const selected = shuffled.slice(0, 13);
     
     const newTiles = selected.map((t, i) => createTile(t.suit, t.value, i, t.isLaizi));
     setHandTiles(newTiles);
   }, []);
+  
+  // 截图识别
+  const pickImageAndRecognize = useCallback(async () => {
+    try {
+      // 请求相册权限
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('权限不足', '需要相册权限才能选择截图');
+        return;
+      }
+      
+      // 选择图片
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.8,
+      });
+      
+      if (result.canceled || !result.assets[0]) {
+        return;
+      }
+      
+      const imageUri = result.assets[0].uri;
+      setIsRecognizing(true);
+      setRecognizeError(null);
+      
+      // 读取图片并转换为 base64
+      const response = await fetch(imageUri);
+      const blob = await response.blob();
+      
+      return new Promise<void>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const base64 = reader.result as string;
+            // 移除 data:image/xxx;base64, 前缀
+            const base64Data = base64.split(',')[1];
+            
+            /**
+             * 服务端文件：server/src/routes/mahjong.ts
+             * 接口：POST /api/v1/mahjong/recognize
+             * Body 参数：imageBase64: string, mimeType?: string
+             */
+            const apiResponse = await fetch(`${API_BASE_URL}/api/v1/mahjong/recognize`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                imageBase64: base64Data,
+                mimeType: result.assets[0].mimeType || 'image/jpeg',
+              }),
+            });
+            
+            const data = await apiResponse.json();
+            
+            if (data.success && data.tiles && data.tiles.length > 0) {
+              // 转换为 Tile 对象
+              const recognizedTiles: Tile[] = data.tiles.map((t: any, i: number) => ({
+                suit: t.suit as TileSuit,
+                value: t.value as TileValue,
+                id: `recognized-${i}-${Date.now()}`,
+                isLaizi: t.isLaizi || t.suit === 'jian',
+              }));
+              
+              setHandTiles(recognizedTiles);
+              Alert.alert('识别成功', `识别到 ${recognizedTiles.length} 张牌`);
+            } else {
+              setRecognizeError(data.message || data.error || '识别失败');
+              Alert.alert('识别失败', data.message || data.error || '请确保截图清晰');
+            }
+          } catch (error: any) {
+            console.error('Recognition error:', error);
+            setRecognizeError(error.message || '识别失败');
+            Alert.alert('识别失败', error.message || '请重试');
+          } finally {
+            setIsRecognizing(false);
+            resolve();
+          }
+        };
+        reader.readAsDataURL(blob);
+      });
+      
+    } catch (error: any) {
+      console.error('Pick image error:', error);
+      setIsRecognizing(false);
+      setRecognizeError(error.message);
+      Alert.alert('错误', '选择图片失败');
+    }
+  }, []);
+  
+  // 获取后端AI分析
+  const getBackendAnalysis = useCallback(async () => {
+    if (handTiles.length === 0) return;
+    
+    try {
+      /**
+       * 服务端文件：server/src/routes/mahjong.ts
+       * 接口：POST /api/v1/mahjong/analyze
+       * Body 参数：tiles: Tile[], melds?: Meld[]
+       */
+      const response = await fetch(`${API_BASE_URL}/api/v1/mahjong/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tiles: handTiles }),
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setFloatingAnalysis({
+          isHu: data.isHu || false,
+          isTing: data.isTing || false,
+          tingTiles: data.tingTiles || [],
+          suggestions: data.suggestions || [],
+          message: data.analysis,
+        });
+      }
+    } catch (error) {
+      console.error('Backend analysis error:', error);
+      // 使用本地分析
+      if (analysis) {
+        setFloatingAnalysis({
+          isHu: analysis.isHu,
+          isTing: analysis.isTing,
+          tingTiles: analysis.tingTiles,
+          suggestions: analysis.suggestions,
+          message: analysis.analysis,
+        });
+      }
+    }
+  }, [handTiles, analysis]);
+  
+  // 显示悬浮窗
+  const toggleFloatingWindow = useCallback(() => {
+    if (!showFloatingWindow) {
+      getBackendAnalysis();
+    }
+    setShowFloatingWindow(prev => !prev);
+  }, [showFloatingWindow, getBackendAnalysis]);
   
   // 获取当前分类的牌选项
   const currentCategoryTiles = useMemo(() => {
@@ -162,14 +318,58 @@ export default function GameScreen() {
           </ThemedText>
         </View>
         
+        {/* 功能按钮 */}
+        <View style={styles.featuresRow}>
+          {/* 截图识别 */}
+          <TouchableOpacity 
+            style={[styles.featureButton, { backgroundColor: theme.primary }]}
+            onPress={pickImageAndRecognize}
+            disabled={isRecognizing}
+          >
+            {isRecognizing ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <>
+                <Text style={[styles.featureButtonText, { color: '#fff' }]}>📷</Text>
+                <Text style={[styles.featureButtonText, { color: '#fff' }]}>截图识别</Text>
+              </>
+            )}
+          </TouchableOpacity>
+          
+          {/* 悬浮窗 */}
+          {Platform.OS === 'android' && (
+            <TouchableOpacity 
+              style={[
+                styles.featureButton, 
+                { backgroundColor: showFloatingWindow ? theme.success : theme.accent }
+              ]}
+              onPress={toggleFloatingWindow}
+            >
+              <Text style={[styles.featureButtonText, { color: '#fff' }]}>
+                {showFloatingWindow ? '🟢' : '🔴'}
+              </Text>
+              <Text style={[styles.featureButtonText, { color: '#fff' }]}>悬浮窗</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        
         {/* 平台提示 */}
         <View style={[styles.statusCard, { borderColor: Platform.OS === 'android' ? theme.success : theme.accent }]}>
           <ThemedText variant="body" color={theme.textSecondary}>
             {Platform.OS === 'android' 
               ? '✅ Android平台支持悬浮窗功能' 
-              : '⚠️ iOS不支持悬浮窗，仅可手动输入分析'}
+              : 'ℹ️ iOS不支持悬浮窗，使用截图识别'}
           </ThemedText>
         </View>
+        
+        {/* 识别错误 */}
+        {recognizeError && (
+          <View style={[styles.statusCard, { borderColor: theme.error }]}>
+            <ThemedText variant="body" color={theme.error}>
+              ⚠️ {recognizeError}
+            </ThemedText>
+          </View>
+        )}
         
         {/* AI分析状态 */}
         {analysis && (
@@ -206,6 +406,7 @@ export default function GameScreen() {
             {handTiles.length === 0 ? (
               <View style={styles.emptyHand}>
                 <ThemedText variant="body" color={theme.textMuted}>点击下方牌添加手牌</ThemedText>
+                <ThemedText variant="body" color={theme.textMuted}>或使用截图识别</ThemedText>
               </View>
             ) : (
               <View style={styles.handTiles}>
@@ -389,6 +590,17 @@ export default function GameScreen() {
           <Text style={[styles.actionButtonText, { color: theme.textPrimary }]}>返回</Text>
         </TouchableOpacity>
       </ScrollView>
+      
+      {/* 悬浮窗 */}
+      {Platform.OS === 'android' && (
+        <FloatingWindow
+          visible={showFloatingWindow}
+          onClose={() => setShowFloatingWindow(false)}
+          analysis={floatingAnalysis}
+          opacity={floatingOpacity}
+          onOpacityChange={setFloatingOpacity}
+        />
+      )}
     </Screen>
   );
 }
