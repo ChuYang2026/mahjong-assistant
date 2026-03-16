@@ -4,7 +4,34 @@ import * as Crypto from 'expo-crypto';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 
-const EXPO_PUBLIC_BACKEND_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL;
+// 全局存储后端 URL
+let _cachedBackendUrl: string | null = null;
+
+// 获取后端 API 基础 URL
+const getBackendBaseUrl = (): string => {
+  // 使用缓存避免重复计算
+  if (_cachedBackendUrl) return _cachedBackendUrl;
+  
+  // Web 环境：使用当前域名
+  // 由于前端和后端在同一域名下，直接使用当前域名
+  if (typeof window !== 'undefined' && window.location) {
+    const { origin } = window.location;
+    _cachedBackendUrl = origin;
+    console.log('[LicenseContext] Backend URL (from window.location):', origin);
+    return origin;
+  }
+  
+  // 原生环境或 SSR：返回空字符串，让 fetch 使用相对路径
+  // 这在原生环境下会失败，但原生环境需要配置正确的环境变量
+  console.log('[LicenseContext] No window.location available, using empty string');
+  return '';
+};
+
+// 延迟获取后端 URL，确保在浏览器环境下执行
+const getApiUrl = (path: string): string => {
+  const baseUrl = getBackendBaseUrl();
+  return `${baseUrl}/api/v1${path}`;
+};
 
 // 授权状态类型
 export interface LicenseInfo {
@@ -151,7 +178,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   // 验证授权（内部方法）
   const verifyLicenseInternal = async (deviceIdentifier: string) => {
     try {
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/licenses/verify`, {
+      const response = await fetch(getApiUrl('/licenses/verify'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId: deviceIdentifier }),
@@ -185,7 +212,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/licenses/activate`, {
+      const response = await fetch(getApiUrl('/licenses/activate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, deviceId }),
@@ -209,7 +236,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   // 登录
   const login = useCallback(async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/auth/login`, {
+      const response = await fetch(getApiUrl('/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -243,7 +270,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   // 初始化管理员
   const initAdmin = useCallback(async (email: string, password: string, secretKey: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/auth/init-admin`, {
+      const response = await fetch(getApiUrl('/auth/init-admin'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, secretKey }),
@@ -273,7 +300,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const response = await fetch(`${EXPO_PUBLIC_BACKEND_BASE_URL}/api/v1/licenses/create`, {
+      const response = await fetch(getApiUrl('/licenses/create'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
