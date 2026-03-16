@@ -7,14 +7,26 @@ import * as Device from 'expo-device';
 // 后端 URL 存储 key
 const BACKEND_URL_KEY = '@mahjong_backend_url';
 
-// 默认后端地址（公网地址）
-let _backendUrl: string = 'http://121.196.226.188:9091';
+// 默认后端地址（公网地址）- 必须包含 http:// 前缀
+const DEFAULT_BACKEND_URL = 'http://121.196.226.188:9091';
+let _backendUrl: string = DEFAULT_BACKEND_URL;
+
+// 验证 URL 格式是否正确（必须包含协议）
+const isValidUrl = (url: string): boolean => {
+  return url.startsWith('http://') || url.startsWith('https://');
+};
 
 // 设置后端 URL（用户配置）
 export const setBackendUrl = async (url: string): Promise<void> => {
   try {
     // 移除末尾斜杠
-    const cleanUrl = url.replace(/\/+$/, '');
+    let cleanUrl = url.replace(/\/+$/, '');
+    
+    // 如果没有协议前缀，自动添加 http://
+    if (!isValidUrl(cleanUrl)) {
+      cleanUrl = `http://${cleanUrl}`;
+    }
+    
     await AsyncStorage.setItem(BACKEND_URL_KEY, cleanUrl);
     _backendUrl = cleanUrl;
     console.log('[API] Backend URL saved:', cleanUrl);
@@ -32,16 +44,22 @@ export const getBackendUrl = (): string => {
 const initBackendUrl = async (): Promise<string> => {
   try {
     const savedUrl = await AsyncStorage.getItem(BACKEND_URL_KEY);
-    if (savedUrl) {
+    if (savedUrl && isValidUrl(savedUrl)) {
+      // 只有格式正确的保存URL才使用
       _backendUrl = savedUrl;
       console.log('[API] Loaded saved backend URL:', savedUrl);
       return savedUrl;
+    } else if (savedUrl) {
+      // 保存的URL格式不正确，清除并使用默认值
+      console.log('[API] Invalid saved URL format, clearing:', savedUrl);
+      await AsyncStorage.removeItem(BACKEND_URL_KEY);
     }
   } catch (e) {
     console.error('[API] Failed to load backend URL:', e);
   }
   
   // 使用默认的公网地址
+  _backendUrl = DEFAULT_BACKEND_URL;
   console.log('[API] Using default backend URL:', _backendUrl);
   return _backendUrl;
 };
@@ -167,7 +185,12 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   // 配置后端地址
   const configureBackend = useCallback(async (url: string): Promise<boolean> => {
     try {
-      const cleanUrl = url.replace(/\/+$/, '');
+      let cleanUrl = url.replace(/\/+$/, '');
+      
+      // 如果没有协议前缀，自动添加 http://
+      if (!isValidUrl(cleanUrl)) {
+        cleanUrl = `http://${cleanUrl}`;
+      }
       
       // 测试连接
       const testUrl = `${cleanUrl}/api/v1/health`;
