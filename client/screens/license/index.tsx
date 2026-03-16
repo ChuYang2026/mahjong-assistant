@@ -42,12 +42,21 @@ export default function LicenseScreen() {
     createLicenses,
     login,
     initAdmin,
+    backendUrl,
+    isBackendConfigured,
+    configureBackend,
   } = useLicense();
 
   // 本地状态
   const [licenseCode, setLicenseCode] = useState('');
   const [isActivating, setIsActivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // 后端配置状态
+  const [showConfig, setShowConfig] = useState(!isBackendConfigured);
+  const [configUrl, setConfigUrl] = useState(backendUrl || '');
+  const [isConfiguring, setIsConfiguring] = useState(false);
+  const [configError, setConfigError] = useState<string | null>(null);
 
   // 管理员状态
   const [selectedType, setSelectedType] = useState('trial');
@@ -61,12 +70,42 @@ export default function LicenseScreen() {
   const [loginPassword, setLoginPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  // 页面加载时验证授权
+  // 如果后端未配置，自动显示配置界面（使用useState初始化）
+  // 注意：showConfig的初始值已经根据isBackendConfigured设置
+
+  // configUrl 使用 backendUrl 初始化（只在首次渲染时）
+  const [configUrl, setConfigUrl] = useState(backendUrl || '');
+
+  // 页面加载时验证授权（仅在后端配置好后）
   useEffect(() => {
-    if (!isLoading) {
+    if (!isLoading && isBackendConfigured) {
       verifyLicense();
     }
-  }, [isLoading, verifyLicense]);
+  }, [isLoading, isBackendConfigured, verifyLicense]);
+
+  // 配置后端地址
+  const handleConfigureBackend = async () => {
+    if (!configUrl.trim()) {
+      setConfigError('请输入服务器地址');
+      return;
+    }
+
+    setIsConfiguring(true);
+    setConfigError(null);
+
+    const success = await configureBackend(configUrl.trim());
+
+    if (success) {
+      setShowConfig(false);
+      Alert.alert('成功', '服务器配置成功！');
+      // 配置成功后验证授权
+      verifyLicense();
+    } else {
+      setConfigError('连接失败，请检查地址是否正确');
+    }
+
+    setIsConfiguring(false);
+  };
 
   // 激活授权码
   const handleActivate = async () => {
@@ -141,8 +180,89 @@ export default function LicenseScreen() {
     }
   };
 
+  // 渲染后端配置
+  const renderBackendConfig = () => {
+    if (!showConfig) {
+      return (
+        <TouchableOpacity 
+          style={styles.configToggle}
+          onPress={() => setShowConfig(true)}
+        >
+          <FontAwesome6 name="server" size={16} color={theme.textMuted} />
+          <Text style={styles.configToggleText}>
+            服务器: {backendUrl || '未配置'}
+          </Text>
+          <FontAwesome6 name="chevron-down" size={12} color={theme.textMuted} />
+        </TouchableOpacity>
+      );
+    }
+
+    return (
+      <View style={styles.configContainer}>
+        <View style={styles.configHeader}>
+          <FontAwesome6 name="server" size={18} color={theme.primary} />
+          <Text style={styles.configTitle}>服务器配置</Text>
+          {isBackendConfigured && (
+            <TouchableOpacity onPress={() => setShowConfig(false)}>
+              <FontAwesome6 name="xmark" size={18} color={theme.textMuted} />
+            </TouchableOpacity>
+          )}
+        </View>
+
+        <Text style={styles.configHint}>
+          请输入后端服务器地址（公网地址或内网穿透地址）
+        </Text>
+
+        <TextInput
+          style={[styles.input, styles.configInput]}
+          value={configUrl}
+          onChangeText={(text) => {
+            setConfigUrl(text);
+            setConfigError(null);
+          }}
+          placeholder="http://192.168.1.100:9091"
+          placeholderTextColor={theme.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+        />
+
+        {configError && <Text style={styles.errorText}>{configError}</Text>}
+
+        <TouchableOpacity
+          style={[styles.button, styles.buttonPrimary, isConfiguring && styles.buttonDisabled]}
+          onPress={handleConfigureBackend}
+          disabled={isConfiguring}
+        >
+          {isConfiguring ? (
+            <ActivityIndicator color={theme.buttonPrimaryText} />
+          ) : (
+            <>
+              <FontAwesome6 name="link" size={16} color={theme.buttonPrimaryText} style={{ marginRight: 8 }} />
+              <Text style={[styles.buttonText, styles.buttonPrimaryText]}>测试并保存</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <Text style={styles.configHelp}>
+          示例: http://your-server.com:9091 或 http://192.168.x.x:9091
+        </Text>
+      </View>
+    );
+  };
+
   // 渲染授权状态
   const renderLicenseStatus = () => {
+    if (!isBackendConfigured) {
+      return (
+        <View style={styles.statusCard}>
+          <FontAwesome6 name="server" size={32} color={theme.textMuted} style={{ marginBottom: 12 }} />
+          <Text style={styles.statusLabel}>未连接服务器</Text>
+          <Text style={[styles.statusValue, { color: theme.textMuted }]}>请先配置服务器地址</Text>
+        </View>
+      );
+    }
+
     if (!licenseStatus) {
       return (
         <View style={styles.statusCard}>
@@ -209,39 +329,43 @@ export default function LicenseScreen() {
   };
 
   // 渲染授权码输入
-  const renderLicenseInput = () => (
-    <View style={styles.inputContainer}>
-      <Text style={styles.inputLabel}>输入授权码</Text>
-      <TextInput
-        style={styles.input}
-        value={licenseCode}
-        onChangeText={(text) => {
-          setLicenseCode(text.toUpperCase());
-          setError(null);
-        }}
-        placeholder="XXXX-XXXX-XXXX-XXXX"
-        placeholderTextColor={theme.textMuted}
-        maxLength={16}
-        autoCapitalize="characters"
-        autoCorrect={false}
-      />
-      <Text style={styles.inputHint}>16位字母数字组合</Text>
-      
-      {error && <Text style={styles.errorText}>{error}</Text>}
+  const renderLicenseInput = () => {
+    if (!isBackendConfigured) return null;
+    
+    return (
+      <View style={styles.inputContainer}>
+        <Text style={styles.inputLabel}>输入授权码</Text>
+        <TextInput
+          style={styles.input}
+          value={licenseCode}
+          onChangeText={(text) => {
+            setLicenseCode(text.toUpperCase());
+            setError(null);
+          }}
+          placeholder="XXXX-XXXX-XXXX-XXXX"
+          placeholderTextColor={theme.textMuted}
+          maxLength={16}
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+        <Text style={styles.inputHint}>16位字母数字组合</Text>
+        
+        {error && <Text style={styles.errorText}>{error}</Text>}
 
-      <TouchableOpacity
-        style={[styles.button, styles.buttonPrimary, isActivating && styles.buttonDisabled]}
-        onPress={handleActivate}
-        disabled={isActivating}
-      >
-        {isActivating ? (
-          <ActivityIndicator color={theme.buttonPrimaryText} />
-        ) : (
-          <Text style={[styles.buttonText, styles.buttonPrimaryText]}>激活授权</Text>
-        )}
-      </TouchableOpacity>
-    </View>
-  );
+        <TouchableOpacity
+          style={[styles.button, styles.buttonPrimary, isActivating && styles.buttonDisabled]}
+          onPress={handleActivate}
+          disabled={isActivating}
+        >
+          {isActivating ? (
+            <ActivityIndicator color={theme.buttonPrimaryText} />
+          ) : (
+            <Text style={[styles.buttonText, styles.buttonPrimaryText]}>激活授权</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   // 渲染管理员面板
   const renderAdminPanel = () => {
@@ -331,6 +455,7 @@ export default function LicenseScreen() {
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
+        zIndex: 100,
       }}>
         <View style={{ 
           backgroundColor: theme.backgroundDefault,
@@ -410,6 +535,9 @@ export default function LicenseScreen() {
           />
         </View>
 
+        {/* 后端配置 */}
+        {renderBackendConfig()}
+
         {/* 授权状态 */}
         {renderLicenseStatus()}
 
@@ -420,7 +548,7 @@ export default function LicenseScreen() {
         {renderAdminPanel()}
 
         {/* 登录入口 */}
-        {!isAuthenticated && (
+        {isBackendConfigured && !isAuthenticated && (
           <TouchableOpacity style={styles.button} onPress={() => setShowLogin(true)}>
             <Text style={styles.buttonText}>管理员登录</Text>
           </TouchableOpacity>

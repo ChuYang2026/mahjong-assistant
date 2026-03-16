@@ -4,33 +4,57 @@ import * as Crypto from 'expo-crypto';
 import * as Application from 'expo-application';
 import * as Device from 'expo-device';
 
-// 全局存储后端 URL
-let _cachedBackendUrl: string | null = null;
+// 后端 URL 存储 key
+const BACKEND_URL_KEY = '@mahjong_backend_url';
 
-// 获取后端 API 基础 URL
-const getBackendBaseUrl = (): string => {
-  // 使用缓存避免重复计算
-  if (_cachedBackendUrl) return _cachedBackendUrl;
-  
-  // Web 环境：使用当前域名
-  // 由于前端和后端在同一域名下，直接使用当前域名
-  if (typeof window !== 'undefined' && window.location) {
-    const { origin } = window.location;
-    _cachedBackendUrl = origin;
-    console.log('[LicenseContext] Backend URL (from window.location):', origin);
-    return origin;
+// 默认后端地址（需要用户配置为公网地址）
+let _backendUrl: string = '';
+
+// 设置后端 URL（用户配置）
+export const setBackendUrl = async (url: string): Promise<void> => {
+  try {
+    // 移除末尾斜杠
+    const cleanUrl = url.replace(/\/+$/, '');
+    await AsyncStorage.setItem(BACKEND_URL_KEY, cleanUrl);
+    _backendUrl = cleanUrl;
+    console.log('[API] Backend URL saved:', cleanUrl);
+  } catch (e) {
+    console.error('[API] Failed to save backend URL:', e);
+  }
+};
+
+// 获取当前后端 URL
+export const getBackendUrl = (): string => {
+  return _backendUrl;
+};
+
+// 初始化后端 URL（从存储加载）
+const initBackendUrl = async (): Promise<string> => {
+  try {
+    const savedUrl = await AsyncStorage.getItem(BACKEND_URL_KEY);
+    if (savedUrl) {
+      _backendUrl = savedUrl;
+      console.log('[API] Loaded saved backend URL:', savedUrl);
+      return savedUrl;
+    }
+  } catch (e) {
+    console.error('[API] Failed to load backend URL:', e);
   }
   
-  // 原生环境或 SSR：返回空字符串，让 fetch 使用相对路径
-  // 这在原生环境下会失败，但原生环境需要配置正确的环境变量
-  console.log('[LicenseContext] No window.location available, using empty string');
+  // 检查环境变量
+  const envUrl = process.env.EXPO_PUBLIC_BACKEND_BASE_URL;
+  if (envUrl) {
+    _backendUrl = envUrl;
+    console.log('[API] Using env backend URL:', envUrl);
+    return envUrl;
+  }
+  
   return '';
 };
 
-// 延迟获取后端 URL，确保在浏览器环境下执行
+// 获取 API URL
 const getApiUrl = (path: string): string => {
-  const baseUrl = getBackendBaseUrl();
-  return `${baseUrl}/api/v1${path}`;
+  return `${_backendUrl}/api/v1${path}`;
 };
 
 // 授权状态类型
@@ -66,6 +90,11 @@ interface LicenseContextType {
   token: string | null;
   isAuthenticated: boolean;
   
+  // 配置
+  backendUrl: string;
+  isBackendConfigured: boolean;
+  configureBackend: (url: string) => Promise<boolean>;
+  
   // 授权操作
   activateLicense: (code: string) => Promise<{ success: boolean; error?: string }>;
   verifyLicense: () => Promise<void>;
@@ -94,20 +123,18 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [backendUrl, setBackendUrlState] = useState<string>('');
 
   // 获取或生成设备ID
   const getOrCreateDeviceId = useCallback(async (): Promise<string> => {
     try {
-      // 尝试从存储中获取已有设备ID
       const storedDeviceId = await AsyncStorage.getItem(STORAGE_KEYS.DEVICE_ID);
       if (storedDeviceId) {
         return storedDeviceId;
       }
 
-      // 生成新的设备ID
       let newDeviceId: string;
       
-      // 尝试获取设备唯一标识
       if (Device.osName === 'Android') {
         try {
           newDeviceId = await Application.getAndroidId() || '';
@@ -126,7 +153,6 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
           `${Device.modelName || 'unknown'}-${Device.osVersion || 'unknown'}-${Date.now()}`
         );
       } else {
-        // Web 或其他平台
         const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : 'web';
         newDeviceId = await Crypto.digestStringAsync(
           Crypto.CryptoDigestAlgorithm.SHA256,
@@ -134,15 +160,42 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      // 存储设备ID
       await AsyncStorage.setItem(STORAGE_KEYS.DEVICE_ID, newDeviceId);
       return newDeviceId;
     } catch (error) {
       console.error('Error getting device ID:', error);
-      // 兜底：生成随机UUID
       const fallbackId = Crypto.randomUUID();
       await AsyncStorage.setItem(STORAGE_KEYS.DEVICE_ID, fallbackId);
       return fallbackId;
+    }
+  }, []);
+
+  // 配置后端地址
+  const configureBackend = useCallback(async (url: string): Promise<boolean> => {
+    try {
+      const cleanUrl = url.replace(/\/+$/, '');
+      
+      // 测试连接
+      const testUrl = `${cleanUrl}/api/v1/health`;
+      console.log('[API] Testing connection to:', testUrl);
+      
+      const response = await fetch(testUrl, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      
+      if (response.ok) {
+        await setBackendUrl(cleanUrl);
+        setBackendUrlState(cleanUrl);
+        console.log('[API] Backend configured successfully');
+        return true;
+      } else {
+        console.log('[API] Backend test failed:', response.status);
+        return false;
+      }
+    } catch (error) {
+      console.error('[API] Configure backend error:', error);
+      return false;
     }
   }, []);
 
@@ -150,6 +203,10 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const init = async () => {
       try {
+        // 初始化后端地址
+        const url = await initBackendUrl();
+        setBackendUrlState(url);
+        
         // 获取设备ID
         const id = await getOrCreateDeviceId();
         setDeviceId(id);
@@ -163,8 +220,10 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
           setUser(JSON.parse(storedUser));
         }
 
-        // 验证授权状态
-        await verifyLicenseInternal(id);
+        // 如果后端已配置，验证授权状态
+        if (url) {
+          await verifyLicenseInternal(id, url);
+        }
       } catch (error) {
         console.error('Init error:', error);
       } finally {
@@ -176,9 +235,9 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
   }, [getOrCreateDeviceId]);
 
   // 验证授权（内部方法）
-  const verifyLicenseInternal = async (deviceIdentifier: string) => {
+  const verifyLicenseInternal = async (deviceIdentifier: string, baseUrl: string) => {
     try {
-      const response = await fetch(getApiUrl('/licenses/verify'), {
+      const response = await fetch(`${baseUrl}/api/v1/licenses/verify`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ deviceId: deviceIdentifier }),
@@ -201,8 +260,8 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
 
   // 验证授权
   const verifyLicense = useCallback(async () => {
-    if (!deviceId) return;
-    await verifyLicenseInternal(deviceId);
+    if (!deviceId || !_backendUrl) return;
+    await verifyLicenseInternal(deviceId, _backendUrl);
   }, [deviceId]);
 
   // 激活授权码
@@ -210,9 +269,13 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
     if (!deviceId) {
       return { success: false, error: '设备ID获取失败' };
     }
+    
+    if (!_backendUrl) {
+      return { success: false, error: '请先配置服务器地址' };
+    }
 
     try {
-      const response = await fetch(getApiUrl('/licenses/activate'), {
+      const response = await fetch(`${_backendUrl}/api/v1/licenses/activate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code, deviceId }),
@@ -221,22 +284,25 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
 
       if (data.success) {
-        // 激活成功，更新状态
-        await verifyLicenseInternal(deviceId);
+        await verifyLicenseInternal(deviceId, _backendUrl);
         return { success: true };
       } else {
         return { success: false, error: data.error || '激活失败' };
       }
     } catch (error) {
       console.error('Activate license error:', error);
-      return { success: false, error: '网络错误，请稍后重试' };
+      return { success: false, error: '网络错误，请检查服务器地址' };
     }
   }, [deviceId]);
 
   // 登录
   const login = useCallback(async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+    if (!_backendUrl) {
+      return { success: false, error: '请先配置服务器地址' };
+    }
+    
     try {
-      const response = await fetch(getApiUrl('/auth/login'), {
+      const response = await fetch(`${_backendUrl}/api/v1/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -255,7 +321,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       console.error('Login error:', error);
-      return { success: false, error: '网络错误，请稍后重试' };
+      return { success: false, error: '网络错误，请检查服务器地址' };
     }
   }, []);
 
@@ -269,8 +335,12 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
 
   // 初始化管理员
   const initAdmin = useCallback(async (email: string, password: string, secretKey: string): Promise<{ success: boolean; error?: string }> => {
+    if (!_backendUrl) {
+      return { success: false, error: '请先配置服务器地址' };
+    }
+    
     try {
-      const response = await fetch(getApiUrl('/auth/init-admin'), {
+      const response = await fetch(`${_backendUrl}/api/v1/auth/init-admin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password, secretKey }),
@@ -289,7 +359,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       console.error('Init admin error:', error);
-      return { success: false, error: '网络错误，请稍后重试' };
+      return { success: false, error: '网络错误，请检查服务器地址' };
     }
   }, []);
 
@@ -298,9 +368,13 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
     if (!token) {
       return { success: false, error: '请先登录' };
     }
+    
+    if (!_backendUrl) {
+      return { success: false, error: '请先配置服务器地址' };
+    }
 
     try {
-      const response = await fetch(getApiUrl('/licenses/create'), {
+      const response = await fetch(`${_backendUrl}/api/v1/licenses/create`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -318,7 +392,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
       }
     } catch (error) {
       console.error('Create licenses error:', error);
-      return { success: false, error: '网络错误，请稍后重试' };
+      return { success: false, error: '网络错误，请检查服务器地址' };
     }
   }, [token]);
 
@@ -329,6 +403,9 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
     user,
     token,
     isAuthenticated: !!token && !!user,
+    backendUrl,
+    isBackendConfigured: !!backendUrl,
+    configureBackend,
     activateLicense,
     verifyLicense,
     login,
@@ -341,6 +418,8 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
     deviceId,
     user,
     token,
+    backendUrl,
+    configureBackend,
     activateLicense,
     verifyLicense,
     login,

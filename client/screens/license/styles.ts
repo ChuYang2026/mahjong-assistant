@@ -45,6 +45,60 @@ export const createStyles = (theme: Theme) => {
       width: 60,
     },
 
+    // 后端配置
+    configToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.sm,
+      borderWidth: 1,
+      borderColor: theme.border,
+      padding: Spacing.lg,
+      marginBottom: Spacing.xl,
+    },
+    configToggleText: {
+      flex: 1,
+      fontSize: 13,
+      color: theme.textSecondary,
+      marginHorizontal: Spacing.md,
+    },
+    configContainer: {
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.sm,
+      borderWidth: 1,
+      borderColor: theme.border,
+      padding: Spacing.xl,
+      marginBottom: Spacing.xl,
+    },
+    configHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: Spacing.lg,
+    },
+    configTitle: {
+      flex: 1,
+      fontSize: 16,
+      fontWeight: '700',
+      color: theme.textPrimary,
+      marginLeft: Spacing.md,
+    },
+    configHint: {
+      fontSize: 12,
+      color: theme.textSecondary,
+      marginBottom: Spacing.lg,
+    },
+    configInput: {
+      textAlign: 'left',
+      letterSpacing: 0,
+      fontSize: 14,
+    },
+    configHelp: {
+      fontSize: 11,
+      color: theme.textMuted,
+      marginTop: Spacing.md,
+      textAlign: 'center',
+    },
+
     // 状态卡片
     statusCard: {
       backgroundColor: theme.backgroundDefault,
@@ -53,6 +107,7 @@ export const createStyles = (theme: Theme) => {
       borderColor: theme.border,
       padding: Spacing.xl,
       marginBottom: Spacing.xl,
+      alignItems: 'center',
     },
     statusLabel: {
       fontSize: 11,
@@ -111,6 +166,15 @@ export const createStyles = (theme: Theme) => {
       textAlign: 'center',
     },
 
+    // 错误提示
+    errorText: {
+      color: theme.error,
+      fontSize: 12,
+      textAlign: 'center',
+      marginTop: Spacing.sm,
+      marginBottom: Spacing.md,
+    },
+
     // 按钮
     button: {
       borderWidth: 1,
@@ -121,6 +185,7 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: Spacing.lg,
+      flexDirection: 'row',
     },
     buttonText: {
       color: theme.primary,
@@ -138,43 +203,6 @@ export const createStyles = (theme: Theme) => {
     },
     buttonDisabled: {
       opacity: 0.5,
-    },
-
-    // 功能入口
-    featureList: {
-      marginTop: Spacing.xl,
-    },
-    featureItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.backgroundDefault,
-      borderRadius: BorderRadius.sm,
-      borderWidth: 1,
-      borderColor: theme.border,
-      padding: Spacing.lg,
-      marginBottom: Spacing.md,
-    },
-    featureIcon: {
-      width: 48,
-      height: 48,
-      borderRadius: BorderRadius.sm,
-      backgroundColor: theme.backgroundTertiary,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginRight: Spacing.lg,
-    },
-    featureContent: {
-      flex: 1,
-    },
-    featureTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: theme.textPrimary,
-    },
-    featureDesc: {
-      fontSize: 12,
-      color: theme.textMuted,
-      marginTop: Spacing.xs,
     },
 
     // 管理员面板
@@ -241,49 +269,18 @@ export const createStyles = (theme: Theme) => {
       padding: Spacing.xs,
     },
 
-    // 加载状态
-    loadingContainer: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: Spacing["3xl"],
-    },
-    loadingText: {
-      color: theme.textMuted,
-      marginTop: Spacing.lg,
-    },
-
-    // 错误提示
-    errorText: {
-      color: theme.error,
-      fontSize: 14,
-      textAlign: 'center',
-      marginBottom: Spacing.lg,
-    },
-
-    // 扫描线装饰
-    scanLine: {
-      height: 1,
-      backgroundColor: 'rgba(0,240,255,0.04)',
-      marginBottom: Spacing.xs,
-    },
-
-    // 授权明细项
+    // 授权明细
     licenseItem: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      backgroundColor: 'rgba(0,240,255,0.05)',
-      paddingVertical: Spacing.sm,
-      paddingHorizontal: Spacing.md,
+      backgroundColor: theme.backgroundTertiary,
+      padding: Spacing.md,
       borderRadius: BorderRadius.xs,
-      marginBottom: Spacing.xs,
-      borderWidth: 1,
-      borderColor: 'rgba(0,240,255,0.1)',
+      marginBottom: Spacing.sm,
     },
     licenseItemLeft: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flex: 1,
     },
     licenseItemType: {
       fontSize: 13,
@@ -294,9 +291,22 @@ export const createStyles = (theme: Theme) => {
       alignItems: 'flex-end',
     },
     licenseItemDays: {
+      fontSize: 12,
+      color: theme.success,
+      fontWeight: '600',
+    },
+
+    // 加载状态
+    loadingContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: Spacing["3xl"],
+    },
+    loadingText: {
+      color: theme.textMuted,
       fontSize: 14,
-      fontWeight: '700',
-      color: theme.primary,
+      marginTop: Spacing.lg,
     },
   });
 };
