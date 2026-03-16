@@ -70,13 +70,10 @@ export default function LicenseScreen() {
   const [loginPassword, setLoginPassword] = useState('');
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  // 如果后端未配置，自动显示配置界面（使用useState初始化）
-  // 注意：showConfig的初始值已经根据isBackendConfigured设置
+  // 如果后端已配置，不显示配置界面
+  // showConfig 的初始值根据 isBackendConfigured 设置
 
-  // configUrl 使用 backendUrl 初始化（只在首次渲染时）
-  const [configUrl, setConfigUrl] = useState(backendUrl || '');
-
-  // 页面加载时验证授权（仅在后端配置好后）
+  // 页面加载时验证授权
   useEffect(() => {
     if (!isLoading && isBackendConfigured) {
       verifyLicense();

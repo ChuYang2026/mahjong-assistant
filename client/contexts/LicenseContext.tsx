@@ -7,8 +7,8 @@ import * as Device from 'expo-device';
 // 后端 URL 存储 key
 const BACKEND_URL_KEY = '@mahjong_backend_url';
 
-// 默认后端地址（需要用户配置为公网地址）
-let _backendUrl: string = '';
+// 默认后端地址（公网地址）
+let _backendUrl: string = 'http://121.196.226.188:9091';
 
 // 设置后端 URL（用户配置）
 export const setBackendUrl = async (url: string): Promise<void> => {
@@ -41,15 +41,9 @@ const initBackendUrl = async (): Promise<string> => {
     console.error('[API] Failed to load backend URL:', e);
   }
   
-  // 检查环境变量
-  const envUrl = process.env.EXPO_PUBLIC_BACKEND_BASE_URL;
-  if (envUrl) {
-    _backendUrl = envUrl;
-    console.log('[API] Using env backend URL:', envUrl);
-    return envUrl;
-  }
-  
-  return '';
+  // 使用默认的公网地址
+  console.log('[API] Using default backend URL:', _backendUrl);
+  return _backendUrl;
 };
 
 // 获取 API URL
