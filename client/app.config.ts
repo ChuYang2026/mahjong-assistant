@@ -7,9 +7,14 @@ const slugAppName = projectId ? `app${projectId}` : 'myapp';
 export default ({ config }: ConfigContext): ExpoConfig => {
   return {
     ...config,
-    "name": appName,
-    "slug": slugAppName,
+    "name": "麻将辅助器",
+    "slug": "mahjong-assistant",
     "version": "1.0.0",
+    "extra": {
+      "eas": {
+        "projectId": "a6ff4afe-0cb4-46f7-86ce-6f506dceda99"
+      }
+    },
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "myapp",
@@ -23,7 +28,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": `com.anonymous.x${projectId || '0'}`,
+      "package": "com.mahjong.assistant",
       "permissions": [
         "SYSTEM_ALERT_WINDOW",
         "FOREGROUND_SERVICE",
@@ -56,22 +61,22 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-image-picker",
         {
-          "photosPermission": `允许微乐麻将辅助App访问您的相册，以便您上传或保存图片。`,
-          "cameraPermission": `允许微乐麻将辅助App使用您的相机，以便您直接拍摄照片上传。`,
-          "microphonePermission": `允许微乐麻将辅助App访问您的麦克风，以便您拍摄带有声音的视频。`
+          "photosPermission": "允许麻将辅助器访问您的相册，以便您上传或保存图片。",
+          "cameraPermission": "允许麻将辅助器使用您的相机，以便您直接拍摄照片上传。",
+          "microphonePermission": "允许麻将辅助器访问您的麦克风，以便您拍摄带有声音的视频。"
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": `微乐麻将辅助App需要访问您的位置以提供周边服务及导航功能。`
+          "locationWhenInUsePermission": "麻将辅助器需要访问您的位置以提供周边服务及导航功能。"
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": `微乐麻将辅助App需要访问相机以拍摄照片和视频。`,
-          "microphonePermission": `微乐麻将辅助App需要访问麦克风以录制视频声音。`,
+          "cameraPermission": "麻将辅助器需要访问相机以拍摄照片和视频。",
+          "microphonePermission": "麻将辅助器需要访问麦克风以录制视频声音。",
           "recordAudioAndroid": true
         }
       ]
