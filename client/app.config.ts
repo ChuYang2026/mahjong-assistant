@@ -10,6 +10,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     "name": "麻将辅助器",
     "slug": "mahjong-assistant",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a6ff4afe-0cb4-46f7-86ce-6f506dceda99",
+      "enabled": true,
+      "fallbackToCacheTimeout": 0,
+      "checkAutomatically": "ON_LOAD"
+    },
     "extra": {
       "eas": {
         "projectId": "a6ff4afe-0cb4-46f7-86ce-6f506dceda99"
