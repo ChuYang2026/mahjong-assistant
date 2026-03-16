@@ -425,6 +425,15 @@ export default function LicenseScreen() {
             <Text style={styles.buttonText}>管理员登录</Text>
           </TouchableOpacity>
         )}
+        
+        {/* 测试入口 - 直接进入游戏 */}
+        <TouchableOpacity 
+          style={[styles.button, styles.buttonPrimary, { marginTop: 20 }]} 
+          onPress={() => router.navigate('/game')}
+        >
+          <FontAwesome6 name="gamepad" size={18} color={theme.buttonPrimaryText} style={{ marginRight: 8 }} />
+          <Text style={[styles.buttonText, styles.buttonPrimaryText]}>进入麻将分析（测试模式）</Text>
+        </TouchableOpacity>
       </ScrollView>
 
       {/* 登录弹窗 */}
