@@ -158,19 +158,39 @@ export default function LicenseScreen() {
       <View style={styles.statusCard}>
         <Text style={styles.statusLabel}>授权状态</Text>
         <Text style={[styles.statusValue, { color: statusColor }]}>{statusText}</Text>
-        {licenseStatus.valid && (
+        
+        {licenseStatus.valid && licenseStatus.totalRemainingDays && (
           <>
             <Text style={styles.statusSubtext}>
-              剩余 {licenseStatus.remainingDays} 天
+              总剩余 {licenseStatus.totalRemainingDays} 天
             </Text>
-            <Text style={[styles.statusSubtext, { color: theme.textMuted, fontSize: 12 }]}>
-              类型: {LICENSE_TYPES.find(t => t.key === licenseStatus.licenseType)?.label || licenseStatus.licenseType}
-            </Text>
+            
+            {/* 显示所有授权 */}
+            {licenseStatus.licenses && licenseStatus.licenses.length > 0 && (
+              <View style={{ marginTop: 16 }}>
+                <Text style={[styles.statusLabel, { marginBottom: 8 }]}>授权明细</Text>
+                {licenseStatus.licenses.map((lic, index) => (
+                  <View key={index} style={styles.licenseItem}>
+                    <View style={styles.licenseItemLeft}>
+                      <Text style={styles.licenseItemType}>
+                        {LICENSE_TYPES.find(t => t.key === lic.licenseType)?.label || lic.licenseType}
+                      </Text>
+                    </View>
+                    <View style={styles.licenseItemRight}>
+                      <Text style={styles.licenseItemDays}>
+                        {lic.remainingDays}天
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
           </>
         )}
-        {licenseStatus.expiresAt && !licenseStatus.valid && (
+        
+        {!licenseStatus.valid && licenseStatus.latestExpiresAt && (
           <Text style={styles.statusExpired}>
-            已于 {new Date(licenseStatus.expiresAt).toLocaleDateString()} 过期
+            已于 {new Date(licenseStatus.latestExpiresAt).toLocaleDateString()} 过期
           </Text>
         )}
       </View>

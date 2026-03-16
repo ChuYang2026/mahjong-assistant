@@ -267,5 +267,36 @@ export const createStyles = (theme: Theme) => {
       backgroundColor: 'rgba(0,240,255,0.04)',
       marginBottom: Spacing.xs,
     },
+
+    // 授权明细项
+    licenseItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: 'rgba(0,240,255,0.05)',
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      borderRadius: BorderRadius.xs,
+      marginBottom: Spacing.xs,
+      borderWidth: 1,
+      borderColor: 'rgba(0,240,255,0.1)',
+    },
+    licenseItemLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    licenseItemType: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: theme.textPrimary,
+    },
+    licenseItemRight: {
+      alignItems: 'flex-end',
+    },
+    licenseItemDays: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.primary,
+    },
   });
 };

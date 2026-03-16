@@ -7,11 +7,17 @@ import * as Device from 'expo-device';
 const EXPO_PUBLIC_BACKEND_BASE_URL = process.env.EXPO_PUBLIC_BACKEND_BASE_URL;
 
 // 授权状态类型
+export interface LicenseInfo {
+  licenseType: 'trial' | 'monthly' | 'half_yearly' | 'yearly';
+  expiresAt: string;
+  remainingDays: number;
+}
+
 export interface LicenseStatus {
   valid: boolean;
-  licenseType?: 'trial' | 'monthly' | 'half_yearly' | 'yearly';
-  expiresAt?: string;
-  remainingDays?: number;
+  totalRemainingDays?: number;
+  latestExpiresAt?: string;
+  licenses?: LicenseInfo[];
 }
 
 // 用户信息类型
@@ -156,9 +162,9 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
       if (data.success) {
         setLicenseStatus({
           valid: data.valid,
-          licenseType: data.license?.licenseType,
-          expiresAt: data.license?.expiresAt,
-          remainingDays: data.license?.remainingDays,
+          totalRemainingDays: data.license?.totalRemainingDays,
+          latestExpiresAt: data.license?.latestExpiresAt,
+          licenses: data.license?.licenses,
         });
       }
     } catch (error) {

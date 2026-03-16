@@ -1,6 +1,5 @@
 import { getSupabaseClient } from '../storage/database/supabase-client.js';
 import { generateLicenseCode, hashDeviceId, encrypt, isValidLicenseCode } from '../utils/crypto.js';
-import type { License, Device, LicenseActivation } from '../storage/database/shared/schema.js';
 
 // 授权类型对应的时长（天数）
 const LICENSE_DURATIONS: Record<string, number> = {
@@ -22,6 +21,7 @@ export interface ActivateLicenseResult {
     id: string;
     licenseType: string;
     expiresAt: string;
+    addedDays: number;
   };
   error?: string;
 }
@@ -30,9 +30,13 @@ export interface VerifyLicenseResult {
   success: boolean;
   valid: boolean;
   license?: {
-    licenseType: string;
-    expiresAt: string;
-    remainingDays: number;
+    totalRemainingDays: number;
+    latestExpiresAt: string;
+    licenses: Array<{
+      licenseType: string;
+      expiresAt: string;
+      remainingDays: number;
+    }>;
   };
   error?: string;
 }
@@ -100,6 +104,7 @@ export async function createLicenses(
 
 /**
  * 激活授权码
+ * 规则：一个授权码只能绑定一台设备，但一台设备可以绑定多个授权码
  */
 export async function activateLicense(
   code: string,
@@ -130,7 +135,7 @@ export async function activateLicense(
     }
 
     if (license.is_used) {
-      // 检查是否是同一设备
+      // 检查这个授权码是否被当前设备使用
       const { data: existingDevice } = await client
         .from('devices')
         .select('*')
@@ -139,13 +144,13 @@ export async function activateLicense(
         .single();
 
       if (existingDevice && existingDevice.device_id_hash === deviceIdHash) {
-        // 同一设备重新激活，更新最后活跃时间
+        // 同一设备重新激活同一授权码，更新最后活跃时间
         await client
           .from('devices')
           .update({ last_active_at: new Date().toISOString() })
           .eq('id', existingDevice.id);
 
-        await logActivation(client, license.id, deviceIdHash, ipAddress, userAgent, 'activate', 'success', '同设备重新激活');
+        await logActivation(client, license.id, deviceIdHash, ipAddress, userAgent, 'activate', 'success', '同设备重复激活');
         
         return {
           success: true,
@@ -153,32 +158,23 @@ export async function activateLicense(
             id: license.id,
             licenseType: license.license_type,
             expiresAt: existingDevice.expires_at,
+            addedDays: 0,
           },
         };
       }
 
+      // 授权码已被其他设备使用
       await logActivation(client, license.id, deviceIdHash, ipAddress, userAgent, 'activate', 'failed', '授权码已被其他设备使用');
       return { success: false, error: '授权码已被其他设备使用' };
     }
 
-    // 检查设备是否已绑定其他授权
-    const { data: existingBinding } = await client
-      .from('devices')
-      .select('*')
-      .eq('device_id_hash', deviceIdHash)
-      .eq('is_active', true)
-      .single();
-
-    if (existingBinding) {
-      await logActivation(client, license.id, deviceIdHash, ipAddress, userAgent, 'activate', 'failed', '设备已绑定其他授权');
-      return { success: false, error: '设备已绑定其他授权码' };
-    }
-
-    // 计算过期时间
-    const expiresAt = new Date();
+    // 授权码未被使用，激活它
+    // 计算过期时间：从当前时间开始计算
+    const now = new Date();
+    const expiresAt = new Date(now);
     expiresAt.setDate(expiresAt.getDate() + license.duration_days);
 
-    // 创建设备绑定
+    // 创建设备绑定（允许多个授权码绑定同一设备）
     const { error: deviceError } = await client
       .from('devices')
       .insert({
@@ -187,7 +183,7 @@ export async function activateLicense(
         license_id: license.id,
         is_active: true,
         expires_at: expiresAt.toISOString(),
-        last_active_at: new Date().toISOString(),
+        last_active_at: now.toISOString(),
       });
 
     if (deviceError) {
@@ -201,7 +197,7 @@ export async function activateLicense(
       .from('licenses')
       .update({
         is_used: true,
-        used_at: new Date().toISOString(),
+        used_at: now.toISOString(),
         expires_at: expiresAt.toISOString(),
       })
       .eq('id', license.id);
@@ -214,6 +210,7 @@ export async function activateLicense(
         id: license.id,
         licenseType: license.license_type,
         expiresAt: expiresAt.toISOString(),
+        addedDays: license.duration_days,
       },
     };
   } catch (error) {
@@ -224,6 +221,7 @@ export async function activateLicense(
 
 /**
  * 验证授权状态
+ * 返回该设备所有有效的授权信息
  */
 export async function verifyLicense(
   deviceId: string,
@@ -233,48 +231,81 @@ export async function verifyLicense(
   try {
     const client = getSupabaseClient();
     const deviceIdHash = hashDeviceId(deviceId);
+    const now = new Date();
 
-    // 查询设备绑定
-    const { data: device, error: deviceError } = await client
+    // 查询该设备的所有绑定
+    const { data: devices, error: deviceError } = await client
       .from('devices')
       .select(`
         *,
         licenses (*)
       `)
       .eq('device_id_hash', deviceIdHash)
-      .eq('is_active', true)
-      .single();
+      .eq('is_active', true);
 
-    if (deviceError || !device) {
+    if (deviceError) {
+      console.error('Query devices error:', deviceError);
+      await logActivation(client, null, deviceIdHash, ipAddress, userAgent, 'verify', 'failed', '查询失败');
+      return { success: false, valid: false, error: '查询失败' };
+    }
+
+    if (!devices || devices.length === 0) {
       await logActivation(client, null, deviceIdHash, ipAddress, userAgent, 'verify', 'failed', '设备未授权');
       return { success: true, valid: false, error: '设备未授权' };
     }
 
-    // 检查是否过期
-    const now = new Date();
-    const expiresAt = new Date(device.expires_at);
-    
-    if (now > expiresAt) {
-      await logActivation(client, device.license_id, deviceIdHash, ipAddress, userAgent, 'verify', 'expired', '授权已过期');
+    // 过滤出有效的授权（未过期）
+    const validLicenses: Array<{
+      licenseType: string;
+      expiresAt: string;
+      remainingDays: number;
+    }> = [];
+
+    let latestExpiresAt = now;
+    let hasValid = false;
+
+    for (const device of devices) {
+      const expiresAt = new Date(device.expires_at);
+      
+      if (expiresAt > now) {
+        hasValid = true;
+        const license = device.licenses as any;
+        const remainingDays = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+        
+        validLicenses.push({
+          licenseType: license?.license_type || 'unknown',
+          expiresAt: device.expires_at,
+          remainingDays,
+        });
+
+        // 记录最晚的过期时间
+        if (expiresAt > latestExpiresAt) {
+          latestExpiresAt = expiresAt;
+        }
+
+        // 更新最后活跃时间
+        await client
+          .from('devices')
+          .update({ last_active_at: now.toISOString() })
+          .eq('id', device.id);
+      }
+    }
+
+    if (!hasValid) {
+      await logActivation(client, null, deviceIdHash, ipAddress, userAgent, 'verify', 'expired', '授权已过期');
       return { success: true, valid: false, error: '授权已过期' };
     }
 
-    // 更新最后活跃时间
-    await client
-      .from('devices')
-      .update({ last_active_at: now.toISOString() })
-      .eq('id', device.id);
-
-    const license = device.licenses as any;
-    const remainingDays = Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    // 计算总剩余天数（取最晚过期时间）
+    const totalRemainingDays = Math.ceil((latestExpiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
     return {
       success: true,
       valid: true,
       license: {
-        licenseType: license.license_type,
-        expiresAt: device.expires_at,
-        remainingDays,
+        totalRemainingDays,
+        latestExpiresAt: latestExpiresAt.toISOString(),
+        licenses: validLicenses,
       },
     };
   } catch (error) {
