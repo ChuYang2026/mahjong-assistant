@@ -5,8 +5,10 @@ import {
   TouchableOpacity,
   Text,
   Alert,
+  Platform,
 } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
+import { useSafeRouter } from '@/hooks/useSafeRouter';
 import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { createStyles } from './styles';
@@ -16,21 +18,20 @@ import {
   TileValue,
   createTile,
   getTileShortName,
+  getTileSymbol,
   getAllTileOptions,
   analyzeHand,
   AIAnalysis,
-  tilesToDisplayString,
 } from '@/utils/mahjong';
 
 // 牌选择器的分类
-type TileCategory = 'wan' | 'tiao' | 'tong' | 'feng' | 'jian';
+type TileCategory = 'wan' | 'tiao' | 'tong' | 'jian';
 
 const CATEGORY_NAMES: Record<TileCategory, string> = {
   wan: '万',
   tiao: '条',
   tong: '筒',
-  feng: '风',
-  jian: '箭',
+  jian: '中',
 };
 
 // 牌的背景色
@@ -38,26 +39,31 @@ const TILE_COLORS: Record<TileCategory, string> = {
   wan: '#4CAF50',
   tiao: '#2196F3',
   tong: '#FF9800',
-  feng: '#9C27B0',
-  jian: '#F44336',
+  jian: '#F44336', // 红中用红色
 };
 
 export default function GameScreen() {
   const { theme, isDark } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const router = useSafeRouter();
   
   // 手牌状态
   const [handTiles, setHandTiles] = useState<Tile[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<TileCategory>('wan');
-  const [selectedTileIndex, setSelectedTileIndex] = useState<number | null>(null);
   
-  // 每种牌的数量计数（用于显示选择器中的数量）
+  // 每种牌的数量计数
   const tileCounts = useMemo(() => {
     const counts: Record<string, number> = {};
+    let laiziCount = 0;
     for (const tile of handTiles) {
-      const key = `${tile.suit}-${tile.value}`;
-      counts[key] = (counts[key] || 0) + 1;
+      if (tile.suit === 'jian') {
+        laiziCount++;
+      } else {
+        const key = `${tile.suit}-${tile.value}`;
+        counts[key] = (counts[key] || 0) + 1;
+      }
     }
+    counts['jian-1'] = laiziCount;
     return counts;
   }, [handTiles]);
   
@@ -73,7 +79,7 @@ export default function GameScreen() {
   }, [handTiles]);
   
   // 添加牌
-  const addTile = useCallback((suit: TileSuit, value: TileValue) => {
+  const addTile = useCallback((suit: TileSuit, value: TileValue, isLaizi: boolean = false) => {
     const key = `${suit}-${value}`;
     // 最多4张相同的牌
     if ((tileCounts[key] || 0) >= 4) {
@@ -84,59 +90,45 @@ export default function GameScreen() {
       Alert.alert('提示', '手牌最多14张');
       return;
     }
-    const newTile = createTile(suit, value, Date.now() + Math.random());
+    const newTile = createTile(suit, value, Date.now() + Math.random(), isLaizi);
     setHandTiles(prev => [...prev, newTile]);
   }, [handTiles.length, tileCounts]);
   
   // 移除牌
   const removeTile = useCallback((index: number) => {
     setHandTiles(prev => prev.filter((_, i) => i !== index));
-    if (selectedTileIndex === index) {
-      setSelectedTileIndex(null);
-    }
-  }, [selectedTileIndex]);
+  }, []);
   
   // 清空手牌
   const clearHand = useCallback(() => {
     setHandTiles([]);
-    setSelectedTileIndex(null);
   }, []);
   
   // 随机生成测试手牌
   const generateRandomHand = useCallback(() => {
-    const allTiles: { suit: TileSuit; value: TileValue }[] = [];
+    const allTiles: { suit: TileSuit; value: TileValue; isLaizi: boolean }[] = [];
     
-    // 万条筒
+    // 万条筒各4张
     const suits: TileSuit[] = ['wan', 'tiao', 'tong'];
     for (const suit of suits) {
       for (let value = 1; value <= 9; value++) {
         for (let i = 0; i < 4; i++) {
-          allTiles.push({ suit, value: value as TileValue });
+          allTiles.push({ suit, value: value as TileValue, isLaizi: false });
         }
       }
     }
     
-    // 风牌
-    for (let value = 1; value <= 4; value++) {
-      for (let i = 0; i < 4; i++) {
-        allTiles.push({ suit: 'feng', value: value as TileValue });
-      }
-    }
-    
-    // 箭牌
-    for (let value = 1; value <= 3; value++) {
-      for (let i = 0; i < 4; i++) {
-        allTiles.push({ suit: 'jian', value: value as TileValue });
-      }
+    // 红中4张（癞子）
+    for (let i = 0; i < 4; i++) {
+      allTiles.push({ suit: 'jian', value: 1 as TileValue, isLaizi: true });
     }
     
     // 随机抽取13张
     const shuffled = allTiles.sort(() => Math.random() - 0.5);
     const selected = shuffled.slice(0, 13);
     
-    const newTiles = selected.map((t, i) => createTile(t.suit, t.value, i));
+    const newTiles = selected.map((t, i) => createTile(t.suit, t.value, i, t.isLaizi));
     setHandTiles(newTiles);
-    setSelectedTileIndex(null);
   }, []);
   
   // 获取当前分类的牌选项
@@ -148,7 +140,7 @@ export default function GameScreen() {
   // 排序后的手牌
   const sortedHandTiles = useMemo(() => {
     return [...handTiles].sort((a, b) => {
-      const suitOrder: Record<TileSuit, number> = { wan: 0, tiao: 1, tong: 2, feng: 3, jian: 4 };
+      const suitOrder: Record<TileSuit, number> = { wan: 0, tiao: 1, tong: 2, jian: 3 };
       if (suitOrder[a.suit] !== suitOrder[b.suit]) {
         return suitOrder[a.suit] - suitOrder[b.suit];
       }
@@ -156,13 +148,27 @@ export default function GameScreen() {
     });
   }, [handTiles]);
   
+  // 癞子数量
+  const laiziCount = handTiles.filter(t => t.suit === 'jian').length;
+  
   return (
     <Screen backgroundColor={theme.backgroundRoot} statusBarStyle={isDark ? 'light' : 'dark'}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* 标题 */}
         <View style={styles.header}>
           <ThemedText variant="h2" color={theme.textPrimary}>麻将分析</ThemedText>
-          <ThemedText variant="body" color={theme.textMuted}>输入手牌获取出牌建议</ThemedText>
+          <ThemedText variant="body" color={theme.textMuted}>
+            万条筒 + 红中（癞子）· 无风牌
+          </ThemedText>
+        </View>
+        
+        {/* 平台提示 */}
+        <View style={[styles.statusCard, { borderColor: Platform.OS === 'android' ? theme.success : theme.accent }]}>
+          <ThemedText variant="body" color={theme.textSecondary}>
+            {Platform.OS === 'android' 
+              ? '✅ Android平台支持悬浮窗功能' 
+              : '⚠️ iOS不支持悬浮窗，仅可手动输入分析'}
+          </ThemedText>
         </View>
         
         {/* AI分析状态 */}
@@ -182,6 +188,11 @@ export default function GameScreen() {
             <ThemedText variant="body" color={theme.textSecondary} style={styles.statusAnalysis}>
               {analysis.analysis}
             </ThemedText>
+            {laiziCount > 0 && (
+              <ThemedText variant="small" color={theme.accent} style={{ marginTop: 8 }}>
+                🀄 可用癞子: {laiziCount} 张
+              </ThemedText>
+            )}
           </View>
         )}
         
@@ -204,12 +215,14 @@ export default function GameScreen() {
                     style={[
                       styles.tileButton,
                       { backgroundColor: TILE_COLORS[tile.suit as TileCategory] },
-                      selectedTileIndex === index && styles.tileSelected,
+                      tile.isLaizi && { borderWidth: 2, borderColor: '#FFD700' },
                     ]}
                     onPress={() => removeTile(index)}
-                    onLongPress={() => setSelectedTileIndex(selectedTileIndex === index ? null : index)}
                   >
-                    <Text style={[styles.tileText, { color: '#fff' }]}>
+                    <Text style={[styles.tileText, { color: '#fff', fontSize: 20 }]}>
+                      {getTileSymbol(tile)}
+                    </Text>
+                    <Text style={[styles.tileText, { color: '#fff', fontSize: 10, marginTop: 2 }]}>
                       {getTileShortName(tile)}
                     </Text>
                   </TouchableOpacity>
@@ -243,6 +256,7 @@ export default function GameScreen() {
                 style={[
                   styles.selectorTab,
                   selectedCategory === cat && styles.selectorTabActive,
+                  selectedCategory === cat && { backgroundColor: TILE_COLORS[cat] },
                 ]}
                 onPress={() => setSelectedCategory(cat)}
               >
@@ -250,7 +264,7 @@ export default function GameScreen() {
                   styles.selectorTabText,
                   selectedCategory === cat && styles.selectorTabTextActive,
                 ]}>
-                  {CATEGORY_NAMES[cat]}
+                  {CATEGORY_NAMES[cat]}{cat === 'jian' ? '(癞)' : ''}
                 </Text>
               </TouchableOpacity>
             ))}
@@ -271,20 +285,22 @@ export default function GameScreen() {
                       styles.selectorTile,
                       count > 0 && { backgroundColor: TILE_COLORS[selectedCategory] },
                       isMaxed && { opacity: 0.3 },
+                      opt.isLaizi && { borderWidth: 2, borderColor: '#FFD700' },
                     ]}
-                    onPress={() => !isMaxed && addTile(opt.suit, opt.value)}
+                    onPress={() => addTile(opt.suit, opt.value, opt.isLaizi)}
                     disabled={isMaxed}
                   >
                     <Text style={[
                       styles.selectorTileText,
+                      { fontSize: 24 },
                       count > 0 && { color: '#fff' },
                     ]}>
-                      {opt.name.replace(/[万亿条筒风]/g, '')}
+                      {opt.symbol}
                     </Text>
                     {count > 0 && (
                       <Text style={[
                         styles.selectorTileCount,
-                        { color: count > 0 ? '#fff' : theme.textMuted }
+                        { color: '#fff' }
                       ]}>
                         {count}
                       </Text>
@@ -304,8 +320,13 @@ export default function GameScreen() {
             </ThemedText>
             <View style={styles.tingTiles}>
               {analysis.tingTiles.map((tile, index) => (
-                <View key={`${tile.suit}-${tile.value}-${index}`} style={styles.tingTile}>
-                  <Text style={styles.tingTileText}>{getTileShortName(tile)}</Text>
+                <View key={`${tile.suit}-${tile.value}-${index}`} style={[
+                  styles.tingTile,
+                  { backgroundColor: TILE_COLORS[tile.suit as TileCategory] }
+                ]}>
+                  <Text style={[styles.tingTileText, { color: '#fff' }]}>
+                    {getTileSymbol(tile)}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -334,8 +355,8 @@ export default function GameScreen() {
                   styles.suggestionTile,
                   { backgroundColor: TILE_COLORS[suggestion.tile.suit as TileCategory] }
                 ]}>
-                  <Text style={[styles.suggestionTileText, { color: '#fff' }]}>
-                    {getTileShortName(suggestion.tile)}
+                  <Text style={[styles.suggestionTileText, { color: '#fff', fontSize: 24 }]}>
+                    {getTileSymbol(suggestion.tile)}
                   </Text>
                 </View>
                 
@@ -350,7 +371,7 @@ export default function GameScreen() {
                     </ThemedText>
                     {suggestion.huProbability > 0 && (
                       <ThemedText variant="small" color={theme.primary}>
-                        胡牌概率: {(suggestion.huProbability * 100).toFixed(1)}%
+                        胡牌率: {(suggestion.huProbability * 100).toFixed(1)}%
                       </ThemedText>
                     )}
                   </View>
@@ -359,6 +380,14 @@ export default function GameScreen() {
             ))}
           </View>
         )}
+        
+        {/* 返回按钮 */}
+        <TouchableOpacity 
+          style={[styles.actionButton, styles.secondaryButton, { marginTop: 20 }]} 
+          onPress={() => router.back()}
+        >
+          <Text style={[styles.actionButtonText, { color: theme.textPrimary }]}>返回</Text>
+        </TouchableOpacity>
       </ScrollView>
     </Screen>
   );

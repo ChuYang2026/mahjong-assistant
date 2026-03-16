@@ -401,7 +401,7 @@ export default function LicenseScreen() {
         <View style={styles.heroContainer}>
           <Text style={styles.heroLabel}>MAHJONG ASSISTANT</Text>
           <Text style={styles.heroTitle}>麻将辅助器</Text>
-          <Text style={styles.heroSubtitle}>智能分析 · 最佳建议</Text>
+          <Text style={styles.heroSubtitle}>万条筒+红中(癞子) · 无风牌</Text>
           <LinearGradient
             colors={[theme.primary, theme.accent]}
             start={{ x: 0, y: 0 }}

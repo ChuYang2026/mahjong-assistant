@@ -1,319 +1,298 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Platform } from 'react-native';
 import { Spacing, BorderRadius, Theme } from '@/constants/theme';
 
-export const createStyles = (theme: Theme) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.backgroundRoot,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing["2xl"],
-    paddingBottom: Spacing["5xl"],
-  },
-  
-  // 标题区域
-  header: {
-    marginBottom: Spacing.xl,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: theme.textPrimary,
-    marginBottom: Spacing.sm,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: theme.textMuted,
-  },
-  
-  // 状态卡片
-  statusCard: {
-    backgroundColor: theme.backgroundDefault,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  statusHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  statusTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.textPrimary,
-  },
-  statusBadge: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.full,
-  },
-  statusBadgeText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  statusAnalysis: {
-    fontSize: 14,
-    color: theme.textSecondary,
-    lineHeight: 22,
-  },
-  
-  // 手牌区域
-  handSection: {
-    marginBottom: Spacing.lg,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.textPrimary,
-  },
-  handCount: {
-    fontSize: 14,
-    color: theme.textMuted,
-  },
-  
-  // 手牌显示区
-  handContainer: {
-    backgroundColor: theme.backgroundDefault,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    minHeight: 100,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  handTiles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  emptyHand: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    minHeight: 80,
-  },
-  emptyHandText: {
-    fontSize: 14,
-    color: theme.textMuted,
-  },
-  
-  // 单张牌
-  tileButton: {
-    width: 48,
-    height: 64,
-    borderRadius: BorderRadius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
-    margin: 2,
-  },
-  tileText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  tileSelected: {
-    borderWidth: 2,
-    borderColor: theme.primary,
-  },
-  
-  // 牌选择器
-  selectorSection: {
-    marginBottom: Spacing.lg,
-  },
-  selectorTabs: {
-    flexDirection: 'row',
-    marginBottom: Spacing.md,
-    gap: Spacing.sm,
-  },
-  selectorTab: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.md,
-    backgroundColor: theme.backgroundTertiary,
-  },
-  selectorTabActive: {
-    backgroundColor: theme.primary,
-  },
-  selectorTabText: {
-    fontSize: 14,
-    color: theme.textSecondary,
-  },
-  selectorTabTextActive: {
-    color: theme.buttonPrimaryText,
-    fontWeight: '600',
-  },
-  selectorGrid: {
-    backgroundColor: theme.backgroundDefault,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  selectorTiles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  selectorTile: {
-    width: 44,
-    height: 56,
-    borderRadius: BorderRadius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: theme.backgroundTertiary,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  selectorTilePressed: {
-    backgroundColor: theme.primary,
-    borderColor: theme.primary,
-  },
-  selectorTileText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.textPrimary,
-  },
-  selectorTileTextPressed: {
-    color: theme.buttonPrimaryText,
-  },
-  selectorTileCount: {
-    position: 'absolute',
-    top: 2,
-    right: 4,
-    fontSize: 10,
-    color: theme.textMuted,
-  },
-  
-  // 操作按钮
-  actionsRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    marginBottom: Spacing.lg,
-  },
-  actionButton: {
-    flex: 1,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButton: {
-    backgroundColor: theme.primary,
-  },
-  secondaryButton: {
-    backgroundColor: theme.backgroundTertiary,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  actionButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  
-  // 建议列表
-  suggestionsSection: {
-    marginBottom: Spacing.lg,
-  },
-  suggestionCard: {
-    backgroundColor: theme.backgroundDefault,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: theme.border,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  suggestionRank: {
-    width: 32,
-    height: 32,
-    borderRadius: BorderRadius.full,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: Spacing.md,
-  },
-  suggestionRankText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: theme.buttonPrimaryText,
-  },
-  suggestionTile: {
-    width: 48,
-    height: 64,
-    borderRadius: BorderRadius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: Spacing.lg,
-    backgroundColor: theme.backgroundTertiary,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  suggestionTileText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: theme.textPrimary,
-  },
-  suggestionContent: {
-    flex: 1,
-  },
-  suggestionReason: {
-    fontSize: 14,
-    color: theme.textPrimary,
-    marginBottom: Spacing.xs,
-  },
-  suggestionMeta: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  suggestionMetaText: {
-    fontSize: 12,
-    color: theme.textMuted,
-  },
-  suggestionScore: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: theme.primary,
-  },
-  
-  // 听牌信息
-  tingInfo: {
-    backgroundColor: theme.backgroundDefault,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: theme.primary,
-  },
-  tingTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.primary,
-    marginBottom: Spacing.sm,
-  },
-  tingTiles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  tingTile: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    backgroundColor: theme.backgroundTertiary,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: theme.border,
-  },
-  tingTileText: {
-    fontSize: 14,
-    color: theme.textPrimary,
-  },
-});
+export const createStyles = (theme: Theme) => {
+  return StyleSheet.create({
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: Spacing.lg,
+      paddingTop: Spacing["2xl"],
+      paddingBottom: Spacing["5xl"],
+    },
+    
+    header: {
+      marginBottom: Spacing.xl,
+      alignItems: 'center',
+    },
+    
+    statusCard: {
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.lg,
+      marginBottom: Spacing.lg,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    
+    statusHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: Spacing.sm,
+    },
+    
+    statusBadge: {
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      borderRadius: 12,
+    },
+    
+    statusBadgeText: {
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    
+    statusAnalysis: {
+      marginTop: Spacing.sm,
+    },
+    
+    handSection: {
+      marginBottom: Spacing.xl,
+    },
+    
+    sectionHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: Spacing.md,
+    },
+    
+    handContainer: {
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      minHeight: 100,
+    },
+    
+    emptyHand: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingVertical: Spacing.xl,
+    },
+    
+    handTiles: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    
+    tileButton: {
+      width: 48,
+      height: 72,
+      borderRadius: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+      ...Platform.select({
+        web: {
+          boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+        },
+        default: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 4,
+          elevation: 2,
+        },
+      }),
+    },
+    
+    tileText: {
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+    
+    actionsRow: {
+      flexDirection: 'row',
+      gap: Spacing.md,
+      marginBottom: Spacing.xl,
+    },
+    
+    actionButton: {
+      flex: 1,
+      paddingVertical: Spacing.md,
+      paddingHorizontal: Spacing.lg,
+      borderRadius: BorderRadius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    
+    primaryButton: {
+      backgroundColor: theme.primary,
+    },
+    
+    secondaryButton: {
+      backgroundColor: theme.backgroundTertiary,
+    },
+    
+    actionButtonText: {
+      fontSize: 16,
+      fontWeight: '600',
+    },
+    
+    selectorSection: {
+      marginBottom: Spacing.xl,
+    },
+    
+    selectorTabs: {
+      flexDirection: 'row',
+      gap: Spacing.sm,
+      marginBottom: Spacing.md,
+    },
+    
+    selectorTab: {
+      flex: 1,
+      paddingVertical: Spacing.sm,
+      paddingHorizontal: Spacing.md,
+      borderRadius: BorderRadius.md,
+      backgroundColor: theme.backgroundTertiary,
+      alignItems: 'center',
+    },
+    
+    selectorTabActive: {
+      ...Platform.select({
+        web: {
+          boxShadow: '0 2px 8px rgba(0,0,0,0.15)',
+        },
+        default: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.15,
+          shadowRadius: 8,
+          elevation: 4,
+        },
+      }),
+    },
+    
+    selectorTabText: {
+      fontSize: 14,
+      fontWeight: '600',
+      color: theme.textMuted,
+    },
+    
+    selectorTabTextActive: {
+      color: '#fff',
+    },
+    
+    selectorGrid: {
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+    },
+    
+    selectorTiles: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+      justifyContent: 'center',
+    },
+    
+    selectorTile: {
+      width: 56,
+      height: 72,
+      borderRadius: 8,
+      backgroundColor: theme.backgroundTertiary,
+      justifyContent: 'center',
+      alignItems: 'center',
+      position: 'relative',
+    },
+    
+    selectorTileText: {
+      fontWeight: '600',
+      color: theme.textPrimary,
+    },
+    
+    selectorTileCount: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      fontSize: 10,
+      fontWeight: '700',
+    },
+    
+    tingInfo: {
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.lg,
+      marginBottom: Spacing.xl,
+    },
+    
+    tingTitle: {
+      textAlign: 'center',
+      marginBottom: Spacing.md,
+    },
+    
+    tingTiles: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      justifyContent: 'center',
+    },
+    
+    tingTile: {
+      width: 48,
+      height: 64,
+      borderRadius: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    
+    tingTileText: {
+      fontSize: 24,
+      fontWeight: '600',
+    },
+    
+    suggestionsSection: {
+      marginBottom: Spacing.xl,
+    },
+    
+    suggestionCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.backgroundDefault,
+      borderRadius: BorderRadius.lg,
+      padding: Spacing.md,
+      marginBottom: Spacing.sm,
+      gap: Spacing.md,
+    },
+    
+    suggestionRank: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    
+    suggestionRankText: {
+      color: '#fff',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    
+    suggestionTile: {
+      width: 48,
+      height: 64,
+      borderRadius: 8,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    
+    suggestionTileText: {
+      fontWeight: '600',
+    },
+    
+    suggestionContent: {
+      flex: 1,
+    },
+    
+    suggestionReason: {
+      marginBottom: 4,
+    },
+    
+    suggestionMeta: {
+      flexDirection: 'row',
+      gap: Spacing.md,
+    },
+  });
+};
