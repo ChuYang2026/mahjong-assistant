@@ -310,7 +310,7 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.message) {
         await verifyLicenseInternal(deviceId, _backendUrl);
         return { success: true };
       } else {
