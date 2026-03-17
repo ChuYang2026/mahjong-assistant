@@ -296,6 +296,19 @@ export const createStyles = (theme: Theme) => {
       fontWeight: '600',
     },
 
+    // 管理员入口
+    adminButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: Spacing.md,
+      marginTop: Spacing.xl,
+    },
+    adminButtonText: {
+      fontSize: 14,
+      color: theme.textMuted,
+    },
+
     // 加载状态
     loadingContainer: {
       flex: 1,

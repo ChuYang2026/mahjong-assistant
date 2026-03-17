@@ -25,6 +25,8 @@ export default function RootLayout() {
           }}>
             <Stack.Screen name="index" options={{ title: "" }} />
             <Stack.Screen name="game" options={{ title: "麻将分析" }} />
+            <Stack.Screen name="admin-login" options={{ title: "管理员登录" }} />
+            <Stack.Screen name="admin" options={{ title: "管理面板" }} />
           </Stack>
           <Toast />
         </GestureHandlerRootView>
