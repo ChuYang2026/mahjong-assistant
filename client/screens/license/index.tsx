@@ -19,6 +19,9 @@ import { Screen } from '@/components/Screen';
 import { ThemedText } from '@/components/ThemedText';
 import { createStyles } from './styles';
 
+// 版本号 - 每次 OTA 更新后修改此值
+const APP_VERSION = 'v1.0.3-OTA';
+
 // 授权类型配置
 const LICENSE_TYPES = [
   { key: 'trial', label: '试用版', days: 1 },
@@ -531,6 +534,7 @@ export default function LicenseScreen() {
           <Text style={styles.heroLabel}>MAHJONG ASSISTANT</Text>
           <Text style={styles.heroTitle}>麻将辅助器</Text>
           <Text style={styles.heroSubtitle}>万条筒+红中(癞子) · 无风牌</Text>
+          <Text style={[styles.heroSubtitle, { color: theme.primary, marginTop: 4 }]}>版本: {APP_VERSION}</Text>
           <LinearGradient
             colors={[theme.primary, theme.accent]}
             start={{ x: 0, y: 0 }}
