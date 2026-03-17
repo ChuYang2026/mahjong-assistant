@@ -54,7 +54,8 @@ export default function LicenseScreen() {
     if (backendUrl && !backendUrl.includes('192.168.') && !backendUrl.includes('localhost') && !backendUrl.includes('127.0.0.1')) {
       return backendUrl;
     }
-    return 'http://121.196.226.188:9091';
+    // Web 端默认本地地址，移动端默认公网地址
+    return Platform.OS === 'web' ? 'http://localhost:9091' : 'http://121.196.226.188:9091';
   });
   const [isConfiguring, setIsConfiguring] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -154,7 +155,7 @@ export default function LicenseScreen() {
             setConfigUrl(text);
             setConfigError(null);
           }}
-          placeholder="http://121.196.226.188:9091"
+          placeholder={Platform.OS === 'web' ? 'http://localhost:9091' : 'http://121.196.226.188:9091'}
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}

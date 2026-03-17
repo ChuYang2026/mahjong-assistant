@@ -17,8 +17,10 @@ import FloatingWindow from '@/components/FloatingWindow';
 import { Tile, getTileSymbol, analyzeHand } from '@/utils/mahjong';
 import { FontAwesome6 } from '@expo/vector-icons';
 
-// 后端 API 地址（公网地址）
-const API_BASE_URL = 'http://121.196.226.188:9091';
+// 后端 API 地址 - Web 端使用本地，移动端使用公网
+const API_BASE_URL = Platform.OS === 'web' 
+  ? 'http://localhost:9091'
+  : 'http://121.196.226.188:9091';
 
 // 识别结果类型
 interface RecognitionResult {

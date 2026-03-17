@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import * as Application from 'expo-application';
@@ -7,8 +8,10 @@ import * as Device from 'expo-device';
 // 后端 URL 存储 key
 const BACKEND_URL_KEY = '@mahjong_backend_url';
 
-// 默认后端地址（公网地址）- 必须包含 http:// 前缀
-const DEFAULT_BACKEND_URL = 'http://121.196.226.188:9091';
+// 默认后端地址 - Web 端使用本地，移动端使用公网
+const DEFAULT_BACKEND_URL = Platform.OS === 'web' 
+  ? 'http://localhost:9091'
+  : 'http://121.196.226.188:9091';
 let _backendUrl: string = DEFAULT_BACKEND_URL;
 
 // 验证 URL 格式是否正确（必须包含协议）
