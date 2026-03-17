@@ -20,7 +20,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { createStyles } from './styles';
 
 // 版本号 - 每次 OTA 更新后修改此值
-const APP_VERSION = 'v1.0.7-OTA';
+const APP_VERSION = 'v1.0.8-OTA';
 
 // 授权类型配置
 const LICENSE_TYPES = [
@@ -57,16 +57,15 @@ export default function LicenseScreen() {
 
   // 后端配置状态
   const [showConfig, setShowConfig] = useState(!isBackendConfigured);
-  const [configUrl, setConfigUrl] = useState('http://121.196.226.188:9091');
+  // 初始化配置URL：优先使用有效的公网 backendUrl，否则使用默认值
+  const [configUrl, setConfigUrl] = useState(() => {
+    if (backendUrl && !backendUrl.includes('192.168.') && !backendUrl.includes('localhost') && !backendUrl.includes('127.0.0.1')) {
+      return backendUrl;
+    }
+    return 'http://121.196.226.188:9091';
+  });
   const [isConfiguring, setIsConfiguring] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
-  
-  // 当 backendUrl 更新时，只有在它是有效的公网地址时才同步到 configUrl
-  useEffect(() => {
-    if (backendUrl && !backendUrl.includes('192.168.') && !backendUrl.includes('localhost') && !backendUrl.includes('127.0.0.1')) {
-      setConfigUrl(backendUrl);
-    }
-  }, [backendUrl]);
 
   // 管理员状态
   const [selectedType, setSelectedType] = useState('trial');

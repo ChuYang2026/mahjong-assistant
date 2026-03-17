@@ -38,7 +38,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         "backgroundColor": "#ffffff"
       },
       "package": "com.mahjong.assistant",
-      "usesCleartextTraffic": true,
       "permissions": [
         "SYSTEM_ALERT_WINDOW",
         "FOREGROUND_SERVICE",

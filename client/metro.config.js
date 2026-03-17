@@ -28,7 +28,7 @@ config.resolver.blockList = [
   /.*\.git\/.*/, // 排除 Git 目录
 
   // 5. pnpm 临时目录（避免 ENOENT 错误）
-  /.*node_modules\/\.pnpm\/.*_tmp_\d+.*/,
+  /.*node_modules\/\.pnpm\/.*_tmp_\d.*/,
 ];
 
 const BACKEND_TARGET = 'http://localhost:9091';
