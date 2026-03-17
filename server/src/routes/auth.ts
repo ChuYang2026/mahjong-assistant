@@ -211,4 +211,57 @@ router.post('/init-admin', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * POST /api/v1/auth/reset-admin
+ * 重置管理员账号（需要密钥）
+ */
+router.post('/reset-admin', async (req: Request, res: Response) => {
+  try {
+    const { email, password, secretKey } = req.body;
+
+    // 验证密钥
+    if (secretKey !== 'mahjong-reset-2024') {
+      return res.status(403).json({ error: '密钥无效' });
+    }
+
+    if (!email || !password) {
+      return res.status(400).json({ error: '邮箱和密码不能为空' });
+    }
+
+    const client = getSupabaseClient();
+
+    // 加密密码
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // 更新管理员账号
+    const { data: admin, error } = await client
+      .from('users')
+      .update({
+        email,
+        password_hash: passwordHash,
+        is_active: true,
+      })
+      .eq('role', 'admin')
+      .select('id, email, role')
+      .single();
+
+    if (error) {
+      console.error('Failed to reset admin:', error);
+      return res.status(500).json({ error: '重置失败' });
+    }
+
+    if (!admin) {
+      return res.status(404).json({ error: '未找到管理员账号' });
+    }
+
+    res.json({
+      message: '管理员账号已重置',
+      user: admin,
+    });
+  } catch (error) {
+    console.error('Reset admin error:', error);
+    res.status(500).json({ error: '服务器内部错误' });
+  }
+});
+
 export default router;
