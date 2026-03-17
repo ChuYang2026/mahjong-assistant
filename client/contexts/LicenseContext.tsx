@@ -272,9 +272,10 @@ export function LicenseProvider({ children }: { children: React.ReactNode }) {
 
       const data = await response.json();
       
-      if (data.success) {
+      // 服务端返回 { valid, license, error }
+      if (response.ok) {
         setLicenseStatus({
-          valid: data.valid,
+          valid: data.valid || false,
           totalRemainingDays: data.license?.totalRemainingDays,
           latestExpiresAt: data.license?.latestExpiresAt,
           licenses: data.license?.licenses,

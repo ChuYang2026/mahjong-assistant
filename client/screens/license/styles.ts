@@ -109,6 +109,9 @@ export const createStyles = (theme: Theme) => {
       marginBottom: Spacing.xl,
       alignItems: 'center',
     },
+    statusHeader: {
+      alignItems: 'center',
+    },
     statusLabel: {
       fontSize: 11,
       letterSpacing: 2,
@@ -126,6 +129,11 @@ export const createStyles = (theme: Theme) => {
       fontSize: 13,
       color: theme.success,
       fontWeight: '600',
+      marginTop: Spacing.xs,
+    },
+    statusDate: {
+      fontSize: 12,
+      color: theme.textSecondary,
       marginTop: Spacing.xs,
     },
     statusExpired: {

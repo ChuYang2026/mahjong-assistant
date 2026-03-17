@@ -18,7 +18,7 @@ import { Screen } from '@/components/Screen';
 import { createStyles } from './styles';
 
 // 版本号 - 每次 OTA 更新后修改此值
-const APP_VERSION = 'v1.2.0-OTA';
+const APP_VERSION = 'v1.3.0-OTA';
 
 // 授权类型配置
 const LICENSE_TYPES = [
@@ -205,55 +205,69 @@ export default function LicenseScreen() {
       );
     }
 
-    const statusColor = licenseStatus.valid ? theme.success : theme.error;
-    const statusText = licenseStatus.valid ? '已授权' : '已过期';
+    // 已授权状态
+    if (licenseStatus.valid) {
+      return (
+        <View style={styles.statusCard}>
+          <View style={styles.statusHeader}>
+            <FontAwesome6 name="shield-check" size={32} color={theme.success} style={{ marginBottom: 8 }} />
+            <Text style={[styles.statusValue, { color: theme.success }]}>已授权</Text>
+          </View>
+          
+          {licenseStatus.totalRemainingDays && (
+            <Text style={styles.statusSubtext}>
+              剩余 {licenseStatus.totalRemainingDays} 天
+            </Text>
+          )}
+          
+          {licenseStatus.latestExpiresAt && (
+            <Text style={styles.statusDate}>
+              到期日期: {new Date(licenseStatus.latestExpiresAt).toLocaleDateString('zh-CN')}
+            </Text>
+          )}
+          
+          {/* 开启辅助按钮 */}
+          <TouchableOpacity
+            style={[styles.button, styles.buttonPrimary, { marginTop: 20 }]}
+            onPress={() => router.navigate('/game')}
+          >
+            <FontAwesome6 name="play" size={18} color={theme.buttonPrimaryText} style={{ marginRight: 8 }} />
+            <Text style={[styles.buttonText, styles.buttonPrimaryText]}>开启辅助</Text>
+          </TouchableOpacity>
+          
+          {/* 显示所有授权 */}
+          {licenseStatus.licenses && licenseStatus.licenses.length > 0 && (
+            <View style={{ marginTop: 20, width: '100%' }}>
+              <Text style={[styles.statusLabel, { marginBottom: 8 }]}>授权明细</Text>
+              {licenseStatus.licenses.map((lic, index) => (
+                <View key={index} style={styles.licenseItem}>
+                  <View style={styles.licenseItemLeft}>
+                    <Text style={styles.licenseItemType}>
+                      {LICENSE_TYPES.find(t => t.key === lic.licenseType)?.label || lic.licenseType}
+                    </Text>
+                  </View>
+                  <View style={styles.licenseItemRight}>
+                    <Text style={styles.licenseItemDays}>
+                      {lic.remainingDays}天
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      );
+    }
 
+    // 已过期状态
     return (
       <View style={styles.statusCard}>
+        <FontAwesome6 name="shield-xmark" size={32} color={theme.error} style={{ marginBottom: 8 }} />
         <Text style={styles.statusLabel}>授权状态</Text>
-        <Text style={[styles.statusValue, { color: statusColor }]}>{statusText}</Text>
-        
-        {licenseStatus.valid && licenseStatus.totalRemainingDays && (
-          <>
-            <Text style={styles.statusSubtext}>
-              总剩余 {licenseStatus.totalRemainingDays} 天
-            </Text>
-            
-            {/* 进入游戏按钮 */}
-            <TouchableOpacity
-              style={[styles.button, styles.buttonPrimary, { marginTop: 16 }]}
-              onPress={() => router.navigate('/game')}
-            >
-              <FontAwesome6 name="gamepad" size={18} color={theme.buttonPrimaryText} style={{ marginRight: 8 }} />
-              <Text style={[styles.buttonText, styles.buttonPrimaryText]}>进入麻将分析</Text>
-            </TouchableOpacity>
-            
-            {/* 显示所有授权 */}
-            {licenseStatus.licenses && licenseStatus.licenses.length > 0 && (
-              <View style={{ marginTop: 16 }}>
-                <Text style={[styles.statusLabel, { marginBottom: 8 }]}>授权明细</Text>
-                {licenseStatus.licenses.map((lic, index) => (
-                  <View key={index} style={styles.licenseItem}>
-                    <View style={styles.licenseItemLeft}>
-                      <Text style={styles.licenseItemType}>
-                        {LICENSE_TYPES.find(t => t.key === lic.licenseType)?.label || lic.licenseType}
-                      </Text>
-                    </View>
-                    <View style={styles.licenseItemRight}>
-                      <Text style={styles.licenseItemDays}>
-                        {lic.remainingDays}天
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
-          </>
-        )}
-        
-        {!licenseStatus.valid && licenseStatus.latestExpiresAt && (
+        <Text style={[styles.statusValue, { color: theme.error }]}>已过期</Text>
+        {licenseStatus.latestExpiresAt && (
           <Text style={styles.statusExpired}>
-            已于 {new Date(licenseStatus.latestExpiresAt).toLocaleDateString()} 过期
+            已于 {new Date(licenseStatus.latestExpiresAt).toLocaleDateString('zh-CN')} 过期
           </Text>
         )}
       </View>
