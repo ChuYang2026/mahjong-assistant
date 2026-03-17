@@ -18,7 +18,7 @@ import { Screen } from '@/components/Screen';
 import { createStyles } from './styles';
 
 // 版本号 - 每次 OTA 更新后修改此值
-const APP_VERSION = 'v1.0.9-OTA';
+const APP_VERSION = 'v1.1.0-OTA';
 
 // 授权类型配置
 const LICENSE_TYPES = [
