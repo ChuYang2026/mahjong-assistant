@@ -9,7 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     "name": "麻将辅助器",
     "slug": "mahjong-assistant",
-    "version": "1.0.0",
+    "version": "1.5.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
