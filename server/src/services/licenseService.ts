@@ -78,9 +78,8 @@ export async function createLicenses(
           licensesToInsert.push({
             code,
             license_type: licenseType,
-            duration_days: durationDays,
-            created_by: adminId,
-            is_used: false,
+            valid_days: durationDays,
+            created_by_id: adminId,
           });
         }
       }
@@ -134,7 +133,7 @@ export async function activateLicense(
       return { success: false, error: '授权码不存在' };
     }
 
-    if (license.is_used) {
+    if (license.status === 'used') {
       // 检查这个授权码是否被当前设备使用
       const { data: existingDevice } = await client
         .from('devices')
@@ -172,7 +171,7 @@ export async function activateLicense(
     // 计算过期时间：从当前时间开始计算
     const now = new Date();
     const expiresAt = new Date(now);
-    expiresAt.setDate(expiresAt.getDate() + license.duration_days);
+    expiresAt.setDate(expiresAt.getDate() + license.valid_days);
 
     // 创建设备绑定（允许多个授权码绑定同一设备）
     const { error: deviceError } = await client
@@ -196,8 +195,9 @@ export async function activateLicense(
     await client
       .from('licenses')
       .update({
-        is_used: true,
-        used_at: now.toISOString(),
+        status: 'used',
+        device_id: deviceIdHash,
+        activated_at: now.toISOString(),
         expires_at: expiresAt.toISOString(),
       })
       .eq('id', license.id);
@@ -210,7 +210,7 @@ export async function activateLicense(
         id: license.id,
         licenseType: license.license_type,
         expiresAt: expiresAt.toISOString(),
-        addedDays: license.duration_days,
+        addedDays: license.valid_days,
       },
     };
   } catch (error) {
@@ -353,7 +353,7 @@ export async function getLicenses(adminId: string, page: number = 1, pageSize: n
     const { data, error, count } = await client
       .from('licenses')
       .select('*', { count: 'exact' })
-      .eq('created_by', adminId)
+      .eq('created_by_id', adminId)
       .order('created_at', { ascending: false })
       .range(offset, offset + pageSize - 1);
 
