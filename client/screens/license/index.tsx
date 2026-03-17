@@ -54,9 +54,16 @@ export default function LicenseScreen() {
 
   // 后端配置状态
   const [showConfig, setShowConfig] = useState(!isBackendConfigured);
-  const [configUrl, setConfigUrl] = useState(backendUrl || '');
+  const [configUrl, setConfigUrl] = useState(backendUrl || 'http://121.196.226.188:9091');
   const [isConfiguring, setIsConfiguring] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
+  
+  // 当 backendUrl 更新时，同步到 configUrl
+  useEffect(() => {
+    if (backendUrl) {
+      setConfigUrl(backendUrl);
+    }
+  }, [backendUrl]);
 
   // 管理员状态
   const [selectedType, setSelectedType] = useState('trial');
