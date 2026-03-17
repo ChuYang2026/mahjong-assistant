@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="MahjongTileView">
+        <attr name="tileValue" format="integer" />
+        <attr name="tileType" format="enum">
+            <enum name="wan" value="0" />
+            <enum name="tiao" value="1" />
+            <enum name="tong" value="2" />
+            <enum name="hongzhong" value="3" />
+        </attr>
+        <attr name="isLaizi" format="boolean" />
+        <attr name="tileScale" format="float" />
+    </declare-styleable>
+</resources>
