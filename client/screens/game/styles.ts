@@ -77,17 +77,17 @@ export const createStyles = (theme: Theme) => {
     },
     
     tilePreview: {
-      width: 32,
-      height: 40,
-      borderRadius: 4,
+      width: 44,
+      height: 56,
+      borderRadius: 6,
       justifyContent: 'center',
       alignItems: 'center',
     },
     
     tilePreviewText: {
-      fontSize: 16,
+      fontSize: 28,
       color: '#fff',
-      fontWeight: '600',
+      fontWeight: '700',
     },
     
     moreTilesText: {
@@ -129,17 +129,17 @@ export const createStyles = (theme: Theme) => {
     },
     
     suggestionTile: {
-      width: 40,
-      height: 52,
-      borderRadius: 6,
+      width: 52,
+      height: 68,
+      borderRadius: 8,
       justifyContent: 'center',
       alignItems: 'center',
     },
     
     suggestionTileText: {
-      fontSize: 20,
+      fontSize: 32,
       color: '#fff',
-      fontWeight: '600',
+      fontWeight: '700',
     },
     
     // 设置卡片

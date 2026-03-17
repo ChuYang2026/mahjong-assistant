@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { LLMClient, Config, HeaderUtils } from 'coze-coding-dev-sdk';
+import { recognizeTiles } from '../services/tileRecognitionService.js';
 
 const router = Router();
 
@@ -42,18 +43,23 @@ const MAHJONG_RECOGNITION_PROMPT = `你是一个专业的麻将牌识别专家�
  * POST /api/v1/mahjong/recognize
  * 识别麻将图片
  * 支持 base64 或 multipart/form-data 上传
+ * 优先使用高效颜色识别，LLM作为备用
  */
 router.post('/recognize', upload.single('image'), async (req: Request, res: Response) => {
   try {
-    let imageBase64: string;
+    let imageBuffer: Buffer;
+    let mimeType = 'image/jpeg';
     
     // 处理 base64 图片
     if (req.body.imageBase64) {
-      imageBase64 = req.body.imageBase64;
+      const base64Data = req.body.imageBase64.replace(/^data:image\/\w+;base64,/, '');
+      imageBuffer = Buffer.from(base64Data, 'base64');
+      mimeType = req.body.mimeType || 'image/jpeg';
     } 
     // 处理 multipart 上传
     else if (req.file) {
-      imageBase64 = req.file.buffer.toString('base64');
+      imageBuffer = req.file.buffer;
+      mimeType = req.file.mimetype;
     } else {
       return res.status(400).json({ 
         success: false, 
@@ -61,68 +67,124 @@ router.post('/recognize', upload.single('image'), async (req: Request, res: Resp
       });
     }
 
-    // 获取图片格式
-    const mimeType = req.file?.mimetype || req.body.mimeType || 'image/jpeg';
-    const dataUri = `data:${mimeType};base64,${imageBase64}`;
-
-    // 提取请求头
-    const customHeaders = HeaderUtils.extractForwardHeaders(req.headers as Record<string, string>);
-
-    // 调用 LLM 视觉模型
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
-
-    const messages = [
-      {
-        role: 'user' as const,
-        content: [
-          { type: 'text' as const, text: MAHJONG_RECOGNITION_PROMPT },
-          {
-            type: 'image_url' as const,
-            image_url: {
-              url: dataUri,
-              detail: 'high' as const,
-            },
-          },
-        ],
-      },
-    ];
-
-    console.log('[Mahjong] Calling LLM for image recognition...');
-    const response = await client.invoke(messages, {
-      model: 'doubao-seed-1-6-vision-250815',
-      temperature: 0.3,
-    });
-
-    console.log('[Mahjong] LLM response:', response.content);
-
-    // 解析 LLM 返回的 JSON
-    let recognitionResult;
-    try {
-      // 尝试提取 JSON
-      const jsonMatch = response.content.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        recognitionResult = JSON.parse(jsonMatch[0]);
-      } else {
-        throw new Error('No JSON found in response');
+    // 获取识别选项
+    const { useColorRecognition = true, useLLMFallback = true, roi } = req.body;
+    
+    // 如果指定了ROI，解析它
+    let roiObj = undefined;
+    if (roi) {
+      try {
+        roiObj = typeof roi === 'string' ? JSON.parse(roi) : roi;
+      } catch (e) {
+        console.warn('[Mahjong] Invalid ROI format:', roi);
       }
-    } catch (parseError) {
-      console.error('[Mahjong] Failed to parse LLM response:', parseError);
-      return res.json({
-        success: false,
-        tiles: [],
-        error: '识别结果解析失败',
-        rawResponse: response.content,
-      });
     }
 
-    // 返回识别结果
-    res.json({
-      success: recognitionResult.success || true,
-      tiles: recognitionResult.tiles || [],
-      confidence: recognitionResult.confidence || 0.8,
-      message: recognitionResult.message || '识别成功',
-    });
+    // 方案1：高效颜色识别
+    if (useColorRecognition) {
+      console.log('[Mahjong] Using color-based recognition...');
+      const colorResult = await recognizeTiles(imageBuffer, {
+        useLLMFallback,
+        regionOfInterest: roiObj,
+      });
+      
+      if (colorResult.success && colorResult.tiles.length > 0) {
+        console.log(`[Mahjong] Color recognition found ${colorResult.tiles.length} tiles in ${colorResult.processingTime}ms`);
+        
+        // 如果置信度足够高，直接返回
+        const avgConfidence = colorResult.tiles.reduce((sum, t) => sum + t.confidence, 0) / colorResult.tiles.length;
+        if (avgConfidence > 0.7) {
+          return res.json({
+            success: true,
+            tiles: colorResult.tiles.map(t => ({
+              suit: t.suit,
+              value: t.value,
+              isLaizi: t.suit === 'jian',
+            })),
+            confidence: avgConfidence,
+            message: `识别到${colorResult.tiles.length}张牌（颜色识别）`,
+            method: 'color',
+            processingTime: colorResult.processingTime,
+          });
+        }
+      }
+    }
+
+    // 方案2：LLM视觉识别（备用方案）
+    if (useLLMFallback) {
+      console.log('[Mahjong] Falling back to LLM recognition...');
+      
+      const imageBase64 = imageBuffer.toString('base64');
+      const dataUri = `data:${mimeType};base64,${imageBase64}`;
+
+      // 提取请求头
+      const customHeaders = HeaderUtils.extractForwardHeaders(req.headers as Record<string, string>);
+
+      // 调用 LLM 视觉模型
+      const config = new Config();
+      const client = new LLMClient(config, customHeaders);
+
+      const messages = [
+        {
+          role: 'user' as const,
+          content: [
+            { type: 'text' as const, text: MAHJONG_RECOGNITION_PROMPT },
+            {
+              type: 'image_url' as const,
+              image_url: {
+                url: dataUri,
+                detail: 'high' as const,
+              },
+            },
+          ],
+        },
+      ];
+
+      console.log('[Mahjong] Calling LLM for image recognition...');
+      const response = await client.invoke(messages, {
+        model: 'doubao-seed-1-6-vision-250815',
+        temperature: 0.3,
+      });
+
+      console.log('[Mahjong] LLM response:', response.content);
+
+      // 解析 LLM 返回的 JSON
+      let recognitionResult;
+      try {
+        // 尝试提取 JSON
+        const jsonMatch = response.content.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          recognitionResult = JSON.parse(jsonMatch[0]);
+        } else {
+          throw new Error('No JSON found in response');
+        }
+      } catch (parseError) {
+        console.error('[Mahjong] Failed to parse LLM response:', parseError);
+        return res.json({
+          success: false,
+          tiles: [],
+          error: '识别结果解析失败',
+          rawResponse: response.content,
+        });
+      }
+
+      // 返回识别结果
+      res.json({
+        success: recognitionResult.success || true,
+        tiles: recognitionResult.tiles || [],
+        confidence: recognitionResult.confidence || 0.8,
+        message: recognitionResult.message || '识别成功（LLM识别）',
+        method: 'llm',
+      });
+    } else {
+      // 没有可用的识别方法
+      res.json({
+        success: false,
+        tiles: [],
+        error: '无法识别',
+        method: 'none',
+      });
+    }
 
   } catch (error: any) {
     console.error('[Mahjong] Recognition error:', error);
