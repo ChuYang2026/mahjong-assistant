@@ -54,13 +54,13 @@ export default function LicenseScreen() {
 
   // 后端配置状态
   const [showConfig, setShowConfig] = useState(!isBackendConfigured);
-  const [configUrl, setConfigUrl] = useState(backendUrl || 'http://121.196.226.188:9091');
+  const [configUrl, setConfigUrl] = useState('http://121.196.226.188:9091');
   const [isConfiguring, setIsConfiguring] = useState(false);
   const [configError, setConfigError] = useState<string | null>(null);
   
-  // 当 backendUrl 更新时，同步到 configUrl
+  // 当 backendUrl 更新时，只有在它是有效的公网地址时才同步到 configUrl
   useEffect(() => {
-    if (backendUrl) {
+    if (backendUrl && !backendUrl.includes('192.168.') && !backendUrl.includes('localhost') && !backendUrl.includes('127.0.0.1')) {
       setConfigUrl(backendUrl);
     }
   }, [backendUrl]);
@@ -224,7 +224,7 @@ export default function LicenseScreen() {
             setConfigUrl(text);
             setConfigError(null);
           }}
-          placeholder="http://192.168.1.100:9091"
+          placeholder="http://121.196.226.188:9091"
           placeholderTextColor={theme.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
