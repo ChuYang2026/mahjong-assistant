@@ -45,7 +45,14 @@ const initBackendUrl = async (): Promise<string> => {
   try {
     const savedUrl = await AsyncStorage.getItem(BACKEND_URL_KEY);
     if (savedUrl && isValidUrl(savedUrl)) {
-      // 只有格式正确的保存URL才使用
+      // 检查是否是本地地址（192.168.x.x 或 localhost），如果是则清除
+      if (savedUrl.includes('192.168.') || savedUrl.includes('localhost') || savedUrl.includes('127.0.0.1')) {
+        console.log('[API] Clearing local address, using public server:', savedUrl);
+        await AsyncStorage.removeItem(BACKEND_URL_KEY);
+        _backendUrl = DEFAULT_BACKEND_URL;
+        return DEFAULT_BACKEND_URL;
+      }
+      // 只有格式正确且不是本地地址的保存URL才使用
       _backendUrl = savedUrl;
       console.log('[API] Loaded saved backend URL:', savedUrl);
       return savedUrl;
