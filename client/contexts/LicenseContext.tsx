@@ -84,6 +84,8 @@ export interface LicenseInfo {
   licenseType: 'trial' | 'monthly' | 'half_yearly' | 'yearly';
   expiresAt: string;
   remainingDays: number;
+  activatedAt?: string;
+  validDays?: number;
 }
 
 export interface LicenseStatus {

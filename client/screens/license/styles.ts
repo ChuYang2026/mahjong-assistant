@@ -295,6 +295,11 @@ export const createStyles = (theme: Theme) => {
       fontWeight: '600',
       color: theme.textPrimary,
     },
+    licenseItemDate: {
+      fontSize: 11,
+      color: theme.textMuted,
+      marginTop: 2,
+    },
     licenseItemRight: {
       alignItems: 'flex-end',
     },

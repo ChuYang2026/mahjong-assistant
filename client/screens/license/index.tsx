@@ -18,7 +18,7 @@ import { Screen } from '@/components/Screen';
 import { createStyles } from './styles';
 
 // 版本号 - 每次 OTA 更新后修改此值
-const APP_VERSION = 'v1.3.0-OTA';
+const APP_VERSION = 'v1.4.0-OTA';
 
 // 授权类型配置
 const LICENSE_TYPES = [
@@ -210,7 +210,7 @@ export default function LicenseScreen() {
       return (
         <View style={styles.statusCard}>
           <View style={styles.statusHeader}>
-            <FontAwesome6 name="shield-check" size={32} color={theme.success} style={{ marginBottom: 8 }} />
+            <FontAwesome6 name="circle-check" size={32} color={theme.success} style={{ marginBottom: 8 }} />
             <Text style={[styles.statusValue, { color: theme.success }]}>已授权</Text>
           </View>
           
@@ -239,20 +239,31 @@ export default function LicenseScreen() {
           {licenseStatus.licenses && licenseStatus.licenses.length > 0 && (
             <View style={{ marginTop: 20, width: '100%' }}>
               <Text style={[styles.statusLabel, { marginBottom: 8 }]}>授权明细</Text>
-              {licenseStatus.licenses.map((lic, index) => (
-                <View key={index} style={styles.licenseItem}>
-                  <View style={styles.licenseItemLeft}>
-                    <Text style={styles.licenseItemType}>
-                      {LICENSE_TYPES.find(t => t.key === lic.licenseType)?.label || lic.licenseType}
-                    </Text>
+              {licenseStatus.licenses.map((lic, index) => {
+                const expiresAt = lic.expiresAt ? new Date(lic.expiresAt) : null;
+                const days = lic.validDays || lic.remainingDays || 0;
+                const activatedAt = lic.activatedAt ? new Date(lic.activatedAt) : null;
+                
+                return (
+                  <View key={index} style={styles.licenseItem}>
+                    <View style={styles.licenseItemLeft}>
+                      <Text style={styles.licenseItemType}>
+                        {LICENSE_TYPES.find(t => t.key === lic.licenseType)?.label || lic.licenseType}
+                      </Text>
+                      {activatedAt && expiresAt && (
+                        <Text style={styles.licenseItemDate}>
+                          {activatedAt.toLocaleDateString('zh-CN')} - {expiresAt.toLocaleDateString('zh-CN')}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={styles.licenseItemRight}>
+                      <Text style={styles.licenseItemDays}>
+                        {lic.remainingDays}天
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.licenseItemRight}>
-                    <Text style={styles.licenseItemDays}>
-                      {lic.remainingDays}天
-                    </Text>
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
           )}
         </View>
@@ -262,7 +273,7 @@ export default function LicenseScreen() {
     // 已过期状态
     return (
       <View style={styles.statusCard}>
-        <FontAwesome6 name="shield-xmark" size={32} color={theme.error} style={{ marginBottom: 8 }} />
+        <FontAwesome6 name="circle-xmark" size={32} color={theme.error} style={{ marginBottom: 8 }} />
         <Text style={styles.statusLabel}>授权状态</Text>
         <Text style={[styles.statusValue, { color: theme.error }]}>已过期</Text>
         {licenseStatus.latestExpiresAt && (
