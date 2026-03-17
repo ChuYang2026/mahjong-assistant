@@ -62,6 +62,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         }
       ] : 'expo-router',
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
